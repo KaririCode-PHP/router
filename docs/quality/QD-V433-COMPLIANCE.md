@@ -7,6 +7,12 @@
 | Date | 2026-11-27 |
 | Status | **PASS**: every §29.1 gate green against kariricode/exception 2.0.0 and kariricode/contract 2.12.0 from Packagist, toolchain through kcode (ADR-008); CI runs the same commands |
 
+Toolchain amended 2026-12-02: the complexity check, the secret scan and
+the SBOM run from KaririCode Devkit 1.3.1 (`kcode complexity`,
+`kcode secret:scan` with its self-test, `kcode sbom`), and CI pins kcode
+1.3.1 by version and SHA-256. The copies in `tools/` are gone; the tool
+versions pinned in `devkit.php` do not change.
+
 ## 1. Automated gates (§29.1)
 
 Measured on 2026-11-27 with PHP 8.4.28 and pcov, against the runtime in `composer.lock`. The toolchain is the one `devkit.php` pins (PHPUnit 11.5.56, PHPStan 2.3.7, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5), run with the root configs.

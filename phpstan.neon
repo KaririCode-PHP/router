@@ -9,13 +9,11 @@ parameters:
     paths:
         - src
         - tests
-        - tools
-    # kcode installs these into .kcode/ (ADR-008): PHPUnit for the tests,
-    # nikic/php-parser for tools/complexity.php, and the two PSR interface
-    # packages for the optional classes in src/Integration.
+    # kcode installs these into .kcode/ (ADR-008): PHPUnit for the tests and
+    # the two PSR interface packages for the optional classes in
+    # src/Integration.
     scanDirectories:
         - .kcode/vendor/phpunit/phpunit/src
-        - .kcode/vendor/nikic/php-parser/lib
         - .kcode/vendor/psr/event-dispatcher/src
         - .kcode/vendor/psr/simple-cache/src
     excludePaths:

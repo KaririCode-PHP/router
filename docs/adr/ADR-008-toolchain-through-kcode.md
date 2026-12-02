@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 4.1
+Accepted; amended 2026-12-02 (KaririCode Devkit 1.3.1) — 4.1
 
 ## Date
 
@@ -17,10 +17,17 @@ The 4.0 package required `kariricode/devkit ^4.0` in `require-dev`, a version th
 - No `require-dev`. `devkit.php` pins the tools exactly: PHPUnit 11.5.56, PHPStan 2.3.7 with tomasvotruba/cognitive-complexity 1.2.0, Psalm 6.19.1, PHP-CS-Fixer 3.95.27 and Infection 0.35.5. kcode installs them into `.kcode/vendor/`.
 - psr/event-dispatcher 1.0.0 and psr/simple-cache 3.0.0 are listed there too. They are not tools: the tests and the analysers need them for the two optional classes in `src/Integration`, which stay `suggest` dependencies. `tests/bootstrap.php` loads the project's autoloader first and the toolchain's second; PHPStan scans both packages and Psalm reads them as extra files.
 - The root configs are what kcode runs: `phpunit.xml.dist` (unit, integration and conformance suites), `phpstan.neon` (level max), `psalm.xml` (errorLevel 1), `.php-cs-fixer.dist.php` (PER-CS), `infection.json5` (MSI and covered MSI ≥ 80).
-- `tools/complexity.php` measures the §13 budgets on the AST; `tools/complexity-baseline.json` lists the four accepted parameter-count breaches with their reasons and can only shrink. `tools/secret-scan.php` and `tools/sbom.php` complete the security gate and the CycloneDX SBOM.
+- `kcode complexity` measures the §13 budgets on the AST; `tools/complexity-baseline.json` lists the four accepted parameter-count breaches with their reasons and can only shrink. `kcode secret:scan` and `kcode sbom` complete the security gate and the CycloneDX SBOM.
 - `composer check` runs style, PHPStan, Psalm, complexity, the three suites and mutation; `composer security` audits the runtime and the toolchain and scans for secrets.
 - `composer.lock` is committed and holds the runtime only: kariricode/exception 2.0.0 and kariricode/contract 2.12.0.
-- CI downloads kcode 1.2.1 by version and checks its SHA-256 before `kcode init`; actions are pinned by commit SHA. A second job runs the suites on PHP 8.5 with the lowest dependencies the constraints allow.
+- CI downloads kcode 1.3.1 by version and checks its SHA-256 before `kcode init`; actions are pinned by commit SHA. A second job runs the suites on PHP 8.5 with the lowest dependencies the constraints allow.
+
+Amended 2026-12-02: the complexity check, the secret scan and the SBOM
+run from KaririCode Devkit 1.3.1 (`kcode complexity`, `kcode secret:scan`,
+`kcode sbom`), which ships them since 1.3.0. The copies in `tools/` are
+gone, `tools/complexity-baseline.json` lists the accepted breaches, CI
+pins kcode 1.3.1 by version and SHA-256, and the tool versions pinned in
+`devkit.php` do not change.
 
 ## Alternatives Considered
 
@@ -40,4 +47,4 @@ The 4.0 package required `kariricode/devkit ^4.0` in `require-dev`, a version th
 ## References
 
 - KaririCode Spec V4.3.3 §13, §19.4, §29.1, §29.2, §32.
-- KaririCode Devkit 1.2.1 (`root_configs`).
+- KaririCode Devkit 1.3.1 (`root_configs`).

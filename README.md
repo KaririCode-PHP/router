@@ -195,9 +195,9 @@ Every exception extends a family of kariricode/exception, so an edge can map it 
 The quality toolchain is installed by [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) at the versions `devkit.php` pins, and runs with the configs at the root of this repository.
 
 ```bash
-# kcode 1.2.1, checked against its published SHA-256
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.2.1/kcode.phar
-echo "1bc43b06798b4e7fc1df341cc505f316549f0dd5efb9c8d80031415b0cdf3e3b  kcode.phar" | sha256sum -c -
+# kcode 1.3.1, checked against its published SHA-256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar
+echo "1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f  kcode.phar" | sha256sum -c -
 sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 
 composer install   # runtime: kariricode/exception, kariricode/contract
