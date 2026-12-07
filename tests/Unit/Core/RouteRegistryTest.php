@@ -384,6 +384,15 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    public function aRedirectNeverNamesAnotherHost(): void
+    {
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))->get('/evil.example', 'page');
+
+        self::assertSame('/evil.example', $router->match('GET', '//evil.example/')->redirectTo, 'one leading "/": a path, never a protocol-relative URL');
+        self::assertSame('/evil.example', $router->match('GET', '///evil.example//')->redirectTo);
+    }
+
+    #[Test]
     public function aMethodNotAllowedComesBeforeARedirect(): void
     {
         $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))

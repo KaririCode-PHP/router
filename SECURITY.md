@@ -21,6 +21,11 @@ In scope:
   can make unreachable (for example through the compiled PCRE expressions);
 - control characters, a trailing newline or invalid UTF-8 reaching a handler
   through a built-in parameter type;
+- a route bound to a host or a scheme that matches without a `MatchContext`
+  meeting its binding, or another host's routes turning a 404 into a 405
+  (ADR-005);
+- a `redirectTo` that names another host: it is always a path with a single
+  leading "/" (ADR-006);
 - client data (method, path, parameter values) appearing in an exception
   message or in what `MatchObserver` receives;
 - a way to make `CachedMatcher` serve a table built for other routes, or
@@ -28,10 +33,31 @@ In scope:
 
 Out of scope, by design:
 
-- `RouteEntry::$host` and `$scheme`: they are carried to the dispatcher and
-  not matched (ADR-005), so they are not an access-control mechanism;
+- the expressions in `{name:regex(...)}` and `where()`: they come from the
+  application's route definitions; the router rejects capturing groups and
+  backtracking verbs, but an expression that backtracks badly is the
+  application's to avoid;
 - the path given to `PhpFileStore` or `ArrayRouteLoader::loadFile()`: both
   execute PHP from it, and it must come from the application, never from a
   request;
 - handlers and middleware: the router returns their definitions and never
-  runs them.
+  runs them; host and scheme bindings choose a route, they do not authorize
+  the request.
+
+## ASVS 5.0 requirement map
+
+The target is level 1 (`extra.kariricode.asvs`). ASVS verifies
+applications, so each row names what the router does toward a requirement
+and what stays with the application. Requirement texts:
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0).
+
+| Requirement | Level | What the router does | Left to the application | Evidence |
+|---|---|---|---|---|
+| V1.1.1 decode once | 2 | matches the raw path and hands parameters on undecoded | decode a parameter once, where encoded data is expected | `RouteParameters` |
+| V1.2.2 encode URL parts | 1 | `RouteUrlGenerator` percent-encodes every value segment by segment and the query per RFC 3986 | pass a trusted scheme and host to `withBase()` | `RouteUrlGeneratorTest` |
+| V1.2.9 escape regex metacharacters | 2 | literal text of path and host patterns goes through `preg_quote()` before it is compiled | — | `RoutePatternTest::literalTextIsEscaped`, `HostPatternTest` |
+| V2.2.1 positive input validation | 1 | built-in types and checked expressions are allowlists: a segment that does not fit is a 404 before any handler runs; no type accepts control characters, and invalid UTF-8 never matches | validate every value against the business rules | `RouteParameterTypeTest`, `RoutePatternTest` |
+| V5.3.2 trusted file paths | 1 | — | give `PhpFileStore` and `ArrayRouteLoader::loadFile()` paths of its own, never from a request | — |
+| V15.3.5 strict types | 2 | `strict_types` everywhere; parameters stay strings; `getInt()` converts only decimal integers that fit | — | `RouteParametersTest::getIntConvertsOnlyDecimalIntegers` |
+| V16.2.5 sensitive data in logs | 2 | observers and events receive the method and the route, never the path or its values | log no parameter values | `ObservedRouterTest` |
+| V16.5.1 generic error messages | 2 | 404 and 405 messages carry no client data; definition errors name routes and patterns, quoted safely | map the exceptions to responses without their messages for clients | `RouterExceptionsTest::identifiersAreQuotedSafely` |
