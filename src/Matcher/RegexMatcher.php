@@ -7,6 +7,7 @@ namespace KaririCode\Router\Matcher;
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Core\MatchResult;
 use KaririCode\Router\Core\RouteEntry;
+use KaririCode\Router\ValueObject\MatchContext;
 
 /**
  * The second tier of CompositeRouteMatcher: routes with placeholders,
@@ -22,8 +23,15 @@ use KaririCode\Router\Core\RouteEntry;
  * which never found a route (code review BUG-003), and named groups, which
  * PCRE rejects when two routes in one chunk use the same name.
  *
+ * Routes bound to a host or a scheme are chunked apart from the others,
+ * one binding per chunk, so a chunk is skipped as a whole when the context
+ * does not meet its binding, and a host placeholder joins the parameters
+ * (ADR-005).
+ *
  * Preconditions: add() ignores routes without placeholders. Within a
- * method, the first route registered wins when several patterns match one
+ * method, bound routes come first, binding by binding in the order each
+ * binding was first registered, then the unbound routes; among the routes
+ * of one binding, the first registered wins when several patterns match one
  * path. Compilation is lazy and repeats after every add().
  *
  * Thread-safety: written during boot, read afterwards.
@@ -37,8 +45,9 @@ use KaririCode\Router\Core\RouteEntry;
  *     $matcher->add(new RouteEntry(['GET'], '/posts/{id}', 'posts.show'));
  *     $matcher->match('GET', '/posts/intro')?->parameters->get('id'); // 'intro'
  *
- * References: ADR-001; SPEC-001 §5.2; PCRE2 branch reset and backtracking
- * control verbs; N. Popov, "Fast request routing using regular expressions".
+ * References: ADR-001; ADR-005; SPEC-001 §5.2; PCRE2 branch reset and
+ * backtracking control verbs; N. Popov, "Fast request routing using regular
+ * expressions".
  *
  * @see https://www.pcre.org/current/doc/html/pcre2pattern.html#SEC15
  */
@@ -47,10 +56,13 @@ final class RegexMatcher implements RouteMatcher
     /** Routes per combined expression, FastRoute's size for mark-based chunks. */
     private const int CHUNK_SIZE = 30;
 
-    /** @var array<string, list<RouteEntry>> uppercase method to routes, in registration order */
+    /** The binding key of the routes bound to neither a host nor a scheme. */
+    private const string UNBOUND = ' ';
+
+    /** @var array<string, array<string, non-empty-list<RouteEntry>>> uppercase method to binding ("host scheme") to routes, in registration order */
     private array $routesByMethod = [];
 
-    /** @var array<string, list<array{regex: non-empty-string, routes: list<RouteEntry>}>>|null */
+    /** @var array<string, list<array{regex: non-empty-string, routes: non-empty-list<RouteEntry>}>>|null */
     private ?array $compiled = null;
 
     /**
@@ -78,14 +90,16 @@ final class RegexMatcher implements RouteMatcher
     }
 
     #[\Override]
-    public function match(string $method, string $uri): ?MatchResult
+    public function match(string $method, string $uri, MatchContext $context = new MatchContext()): ?MatchResult
     {
         foreach ($this->compiled()[strtoupper($method)] ?? [] as $chunk) {
-            $hit = self::locate($chunk['regex'], $uri);
-            $route = $hit === null ? null : $chunk['routes'][$hit[0]] ?? null;
+            $host = $context->hostParameters($chunk['routes'][0]->hostPattern, $chunk['routes'][0]->scheme);
+            $hit = $host === null ? null : self::locate($chunk['regex'], $uri);
 
-            if ($hit !== null && $route !== null) {
-                return new MatchResult($route, $route->parametersFrom($hit[1]), $route->middleware);
+            if ($host !== null && $hit !== null) {
+                $route = $chunk['routes'][$hit[0]];
+
+                return new MatchResult($route, [...$route->parametersFrom($hit[1]), ...$host], $route->middleware);
             }
         }
 
@@ -99,20 +113,22 @@ final class RegexMatcher implements RouteMatcher
             return;
         }
 
+        $binding = ($route->host ?? '') . self::UNBOUND . ($route->scheme ?? '');
+
         foreach ($route->methods as $method) {
-            $this->routesByMethod[$method][] = $route;
+            $this->routesByMethod[$method][$binding][] = $route;
         }
 
         $this->compiled = null;
     }
 
     #[\Override]
-    public function allowedMethods(string $uri): array
+    public function allowedMethods(string $uri, MatchContext $context = new MatchContext()): array
     {
         $allowed = [];
 
         foreach ($this->compiled() as $method => $chunks) {
-            if (array_any($chunks, static fn(array $chunk): bool => self::locate($chunk['regex'], $uri) !== null)) {
+            if (array_any($chunks, static fn(array $chunk): bool => self::serves($chunk, $uri, $context))) {
                 $allowed[] = $method;
             }
         }
@@ -121,9 +137,9 @@ final class RegexMatcher implements RouteMatcher
     }
 
     /**
-     * The routes per method, in registration order, without compiling.
+     * The routes per method and binding, in registration order, without compiling.
      *
-     * @return array<string, list<RouteEntry>>
+     * @return array<string, array<string, non-empty-list<RouteEntry>>>
      */
     public function exportRoutes(): array
     {
@@ -131,9 +147,10 @@ final class RegexMatcher implements RouteMatcher
     }
 
     /**
-     * The compiled chunks per method, for CachedMatcher to write out.
+     * The compiled chunks per method, in matching order, for CachedMatcher to write out; the routes of a chunk
+     * share one binding.
      *
-     * @return array<string, list<array{regex: non-empty-string, routes: list<RouteEntry>}>>
+     * @return array<string, list<array{regex: non-empty-string, routes: non-empty-list<RouteEntry>}>>
      */
     public function exportCompiled(): array
     {
@@ -141,7 +158,16 @@ final class RegexMatcher implements RouteMatcher
     }
 
     /**
-     * @return array<string, list<array{regex: non-empty-string, routes: list<RouteEntry>}>>
+     * @param array{regex: non-empty-string, routes: non-empty-list<RouteEntry>} $chunk
+     */
+    private static function serves(array $chunk, string $uri, MatchContext $context): bool
+    {
+        return $context->hostParameters($chunk['routes'][0]->hostPattern, $chunk['routes'][0]->scheme) !== null
+            && self::locate($chunk['regex'], $uri) !== null;
+    }
+
+    /**
+     * @return array<string, list<array{regex: non-empty-string, routes: non-empty-list<RouteEntry>}>>
      */
     private function compiled(): array
     {
@@ -151,17 +177,24 @@ final class RegexMatcher implements RouteMatcher
 
         $compiled = [];
 
-        foreach ($this->routesByMethod as $method => $routes) {
-            $compiled[$method] = array_map(self::chunk(...), array_chunk($routes, self::CHUNK_SIZE));
+        foreach ($this->routesByMethod as $method => $bindings) {
+            uksort($bindings, static fn(string $a, string $b): int => ($a === self::UNBOUND) <=> ($b === self::UNBOUND));
+            $chunks = [];
+
+            foreach ($bindings as $routes) {
+                array_push($chunks, ...array_map(self::chunk(...), array_chunk($routes, self::CHUNK_SIZE)));
+            }
+
+            $compiled[$method] = $chunks;
         }
 
         return $this->compiled = $compiled;
     }
 
     /**
-     * @param list<RouteEntry> $routes
+     * @param non-empty-list<RouteEntry> $routes
      *
-     * @return array{regex: non-empty-string, routes: list<RouteEntry>}
+     * @return array{regex: non-empty-string, routes: non-empty-list<RouteEntry>}
      */
     private static function chunk(array $routes): array
     {

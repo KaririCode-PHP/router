@@ -11,6 +11,8 @@ use KaririCode\Router\Core\MatchResult;
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Exception\RouteCacheException;
 use KaririCode\Router\Exception\RouteCompilationException;
+use KaririCode\Router\ValueObject\HostPattern;
+use KaririCode\Router\ValueObject\MatchContext;
 
 /**
  * Serves matches from a compiled route table kept in a RouteCacheStore, so
@@ -20,7 +22,10 @@ use KaririCode\Router\Exception\RouteCompilationException;
  * every call goes to the inner matcher.
  *
  * The table holds the static map and the combined expressions with the
- * routes as plain arrays, plus a checksum of those routes. When the inner
+ * routes as plain arrays, plus a checksum of those routes; host and scheme
+ * bindings are kept per route and applied as the live matchers apply them
+ * (ADR-005), compiling a route's host only when the table reaches it. When
+ * the inner
  * matcher has routes of its own, the table is used only if its checksum
  * matches them, so a table left behind by an older deploy is ignored
  * instead of serving old routes. An application that skips registering
@@ -54,12 +59,12 @@ use KaririCode\Router\Exception\RouteCompilationException;
  * @see https://www.php.net/manual/en/book.opcache.php
  *
  * @psalm-type CachedRoute = array{methods: non-empty-list<string>, pattern: string, handler: string|array{0: string, 1: string}, name: ?string, middleware: list<string>, defaults: array<string, string>, metadata: array<string, mixed>, host: ?string, scheme: ?string}
- * @psalm-type CompiledTable = array{format: int, checksum: string, static: array<string, array<string, CachedRoute>>, dynamic: array<string, list<array{regex: non-empty-string, routes: list<CachedRoute>}>>}
+ * @psalm-type CompiledTable = array{format: int, checksum: string, static: array<string, array<string, non-empty-list<CachedRoute>>>, dynamic: array<string, list<array{regex: non-empty-string, routes: non-empty-list<CachedRoute>}>>}
  */
 final class CachedMatcher implements RouteMatcher
 {
-    /** Version of the table layout; a table of another version is ignored. */
-    private const int FORMAT = 1;
+    /** Version of the table layout; a table of another version is ignored. 2: routes per static path and method are a list, bound ones first (4.2). */
+    private const int FORMAT = 2;
 
     /** @var CompiledTable|null */
     private ?array $table = null;
@@ -72,11 +77,11 @@ final class CachedMatcher implements RouteMatcher
     ) {}
 
     #[\Override]
-    public function match(string $method, string $uri): ?MatchResult
+    public function match(string $method, string $uri, MatchContext $context = new MatchContext()): ?MatchResult
     {
         $table = $this->table();
 
-        return $table === null ? $this->inner->match($method, $uri) : self::matchTable($table, strtoupper($method), $uri);
+        return $table === null ? $this->inner->match($method, $uri, $context) : self::matchTable($table, strtoupper($method), $uri, $context);
     }
 
     #[\Override]
@@ -87,11 +92,11 @@ final class CachedMatcher implements RouteMatcher
     }
 
     #[\Override]
-    public function allowedMethods(string $uri): array
+    public function allowedMethods(string $uri, MatchContext $context = new MatchContext()): array
     {
         $table = $this->table();
 
-        return $table === null ? $this->inner->allowedMethods($uri) : self::allowedFromTable($table, $uri);
+        return $table === null ? $this->inner->allowedMethods($uri, $context) : self::allowedFromTable($table, $uri, $context);
     }
 
     /**
@@ -189,9 +194,9 @@ final class CachedMatcher implements RouteMatcher
         $static = [];
         $dynamic = [];
 
-        foreach ($composite->staticMatcher->exportMap() as $uri => $routes) {
-            foreach ($routes as $method => $route) {
-                $static[$uri][$method] = self::export($route);
+        foreach ($composite->staticMatcher->exportMap() as $uri => $methods) {
+            foreach ($methods as $method => $routes) {
+                $static[$uri][$method] = array_map(self::export(...), $routes);
             }
         }
 
@@ -205,7 +210,8 @@ final class CachedMatcher implements RouteMatcher
     }
 
     /**
-     * A digest of every route as the table writes it, in matching order.
+     * A digest of every route as the table writes it, in matching order; a written route carries its methods,
+     * host and scheme, so the lists need no keys.
      *
      * @throws RouteCompilationException when a route cannot be written out
      */
@@ -214,13 +220,15 @@ final class CachedMatcher implements RouteMatcher
         $routes = [];
 
         foreach ($composite->staticMatcher->exportMap() as $methods) {
-            foreach ($methods as $method => $route) {
-                $routes[] = [$method, self::export($route)];
+            foreach ($methods as $entries) {
+                $routes[] = array_map(self::export(...), $entries);
             }
         }
 
-        foreach ($composite->regexMatcher->exportRoutes() as $method => $entries) {
-            $routes[] = [$method, array_map(self::export(...), $entries)];
+        foreach ($composite->regexMatcher->exportRoutes() as $bindings) {
+            foreach ($bindings as $entries) {
+                $routes[] = array_map(self::export(...), $entries);
+            }
         }
 
         return hash('sha256', serialize($routes));
@@ -276,24 +284,43 @@ final class CachedMatcher implements RouteMatcher
     /**
      * @param CompiledTable $table
      */
-    private static function matchTable(array $table, string $method, string $uri): ?MatchResult
+    private static function matchTable(array $table, string $method, string $uri, MatchContext $context): ?MatchResult
     {
-        $static = $table['static'][$uri][$method] ?? null;
+        return self::matchStatic($table['static'][$uri][$method] ?? [], $context)
+            ?? self::matchDynamic($table['dynamic'][$method] ?? [], $uri, $context);
+    }
 
-        if ($static !== null) {
-            $route = self::restore($static);
+    /**
+     * @param list<CachedRoute> $candidates
+     */
+    private static function matchStatic(array $candidates, MatchContext $context): ?MatchResult
+    {
+        foreach ($candidates as $data) {
+            $host = self::hostParameters($data, $context);
 
-            return new MatchResult($route, $route->defaults, $route->middleware);
-        }
-
-        foreach ($table['dynamic'][$method] ?? [] as $chunk) {
-            $hit = RegexMatcher::locate($chunk['regex'], $uri);
-            $data = $hit === null ? null : $chunk['routes'][$hit[0]] ?? null;
-
-            if ($hit !== null && $data !== null) {
+            if ($host !== null) {
                 $route = self::restore($data);
 
-                return new MatchResult($route, $route->parametersFrom($hit[1]), $route->middleware);
+                return new MatchResult($route, [...$route->defaults, ...$host], $route->middleware);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<array{regex: non-empty-string, routes: non-empty-list<CachedRoute>}> $chunks
+     */
+    private static function matchDynamic(array $chunks, string $uri, MatchContext $context): ?MatchResult
+    {
+        foreach ($chunks as $chunk) {
+            $host = self::hostParameters($chunk['routes'][0], $context);
+            $hit = $host === null ? null : RegexMatcher::locate($chunk['regex'], $uri);
+
+            if ($host !== null && $hit !== null) {
+                $route = self::restore($chunk['routes'][$hit[0]]);
+
+                return new MatchResult($route, [...$route->parametersFrom($hit[1]), ...$host], $route->middleware);
             }
         }
 
@@ -305,17 +332,35 @@ final class CachedMatcher implements RouteMatcher
      *
      * @return list<string>
      */
-    private static function allowedFromTable(array $table, string $uri): array
+    private static function allowedFromTable(array $table, string $uri, MatchContext $context): array
     {
-        $allowed = array_keys($table['static'][$uri] ?? []);
+        $allowed = [];
+
+        foreach ($table['static'][$uri] ?? [] as $method => $routes) {
+            if (array_any($routes, static fn(array $data): bool => self::hostParameters($data, $context) !== null)) {
+                $allowed[] = $method;
+            }
+        }
 
         foreach ($table['dynamic'] as $method => $chunks) {
-            if (array_any($chunks, static fn(array $chunk): bool => RegexMatcher::locate($chunk['regex'], $uri) !== null)) {
+            if (array_any($chunks, static fn(array $chunk): bool => self::hostParameters($chunk['routes'][0], $context) !== null && RegexMatcher::locate($chunk['regex'], $uri) !== null)) {
                 $allowed[] = $method;
             }
         }
 
         return array_values(array_unique($allowed));
+    }
+
+    /**
+     * What MatchContext::hostParameters() gives for a route of the table; its host compiles only when it has one.
+     *
+     * @param CachedRoute $data
+     *
+     * @return array<string, string>|null
+     */
+    private static function hostParameters(array $data, MatchContext $context): ?array
+    {
+        return $context->hostParameters($data['host'] === null ? null : new HostPattern($data['host']), $data['scheme']);
     }
 
     /**

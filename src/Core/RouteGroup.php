@@ -11,6 +11,8 @@ use Closure;
  * during RouteRegistry::group(). Groups nest: an inner group's routes get
  * the inner attributes first, then the outer ones, so a route named
  * 'stats' in group 'admin.' inside group 'api.' is 'api.admin.stats'.
+ * host() binds the routes of a nested group to a host and, optionally, a
+ * scheme, which a route that names its own keeps (ADR-005).
  *
  * Preconditions: patterns inside a group are relative to its prefix and
  * usually start with "/"; an empty pattern stands for the prefix itself. A
@@ -30,8 +32,9 @@ use Closure;
  *     }, middleware: ['auth.api'], namePrefix: 'api.');
  *     // GET /api/v1/admin/stats, named api.admin.stats, middleware auth.api then auth.admin
  *
- * References: SPEC-001 §2.3 (groups); code review BUG-004, which turned
- * out to be a test that named its route 'admin.stats' inside 'admin.'.
+ * References: SPEC-001 §2.3 (groups); ADR-005 (host and scheme); code
+ * review BUG-004, which turned out to be a test that named its route
+ * 'admin.stats' inside 'admin.'.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.3
  */
@@ -134,8 +137,10 @@ final class RouteGroup
         array $middleware = [],
         array $defaults = [],
         array $metadata = [],
+        ?string $host = null,
+        ?string $scheme = null,
     ): self {
-        $this->entries[] = new RouteEntry($methods, $pattern, $handler, $name, $middleware, $defaults, $metadata);
+        $this->entries[] = new RouteEntry($methods, $pattern, $handler, $name, $middleware, $defaults, $metadata, $host, $scheme);
 
         return $this;
     }
@@ -151,6 +156,25 @@ final class RouteGroup
         $child = new self($prefix, $middleware, $namePrefix);
         $define($child);
         $this->entries[] = $child;
+
+        return $this;
+    }
+
+    /**
+     * Adds the routes $define adds to a nested group, bound to $host and,
+     * when given, $scheme; a route that names its own host or scheme keeps
+     * it. This group's prefix, middleware and name prefix still apply.
+     *
+     * @param callable(self): void $define
+     */
+    public function host(string $host, callable $define, ?string $scheme = null): self
+    {
+        $child = new self();
+        $define($child);
+
+        foreach ($child->resolve() as $route) {
+            $this->entries[] = $route->withInheritedHost($host, $scheme);
+        }
 
         return $this;
     }

@@ -12,6 +12,7 @@ use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Exception\RouterCode;
 use KaririCode\Router\Matcher\StaticMatcher;
+use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -203,5 +204,97 @@ final class RouteRegistryTest extends TestCase
 
         $this->expectException(RouteNotFoundException::class);
         $router->match('GET', '/events/2026-12-7');
+    }
+
+    #[Test]
+    public function routeBindsAHostAndAScheme(): void
+    {
+        $router = (new RouteRegistry())->route(['GET'], '/dashboard', 'tenant', 'dashboard', host: '{tenant}.app.com', scheme: 'https');
+
+        $result = $router->match('GET', '/dashboard', new MatchContext('Acme.App.com:443', 'HTTPS'));
+        self::assertSame(['tenant' => 'acme'], $result->parameters->all());
+        $route = $router->namedRoute('dashboard');
+        self::assertNotNull($route);
+        self::assertSame('{tenant}.app.com', $route->host);
+        self::assertSame('https', $route->scheme);
+
+        $this->expectException(RouteNotFoundException::class);
+        $router->match('GET', '/dashboard');
+    }
+
+    #[Test]
+    public function hostBindsTheRoutesItDefinesUnlessTheyNameTheirOwn(): void
+    {
+        $router = (new RouteRegistry())->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
+            $tenant->get('/dashboard', 'dashboard', 'dashboard')
+                ->map(['GET'], '/status', 'status', 'status', host: 'status.app.com')
+                ->group('/admin', static function (RouteGroup $admin): void {
+                    $admin->get('/users', 'users', 'users');
+                }, namePrefix: 'admin.');
+        }, scheme: 'https');
+
+        self::assertSame(['dashboard', 'status', 'admin.users'], array_map(static fn(RouteEntry $route): ?string => $route->name, $router->routes()));
+        self::assertSame(['{tenant}.app.com', 'status.app.com', '{tenant}.app.com'], array_map(static fn(RouteEntry $route): ?string => $route->host, $router->routes()));
+        self::assertSame(['https', 'https', 'https'], array_map(static fn(RouteEntry $route): ?string => $route->scheme, $router->routes()));
+        self::assertSame(['tenant' => 'acme'], $router->match('GET', '/admin/users', new MatchContext('acme.app.com', 'https'))->parameters->all());
+        self::assertSame('status', $router->match('GET', '/status', new MatchContext('status.app.com', 'https'))->handler());
+    }
+
+    #[Test]
+    public function routesThatDifferOnlyByBindingCoexist(): void
+    {
+        $router = (new RouteRegistry())
+            ->get('/users', 'anywhere')
+            ->route(['GET'], '/users', 'api', host: 'api.test')
+            ->route(['GET'], '/users', 'api.secure', host: 'api.test', scheme: 'https')
+            ->route(['GET'], '/users', 'secure', scheme: 'https');
+
+        self::assertCount(4, $router->routes());
+        self::assertSame('api', $router->match('GET', '/users', new MatchContext('api.test', 'http'))->handler());
+        self::assertSame('api', $router->match('GET', '/users', new MatchContext('api.test', 'https'))->handler(), 'bound routes keep their registration order');
+        self::assertSame('secure', $router->match('GET', '/users', new MatchContext('www.test', 'https'))->handler());
+        self::assertSame('anywhere', $router->match('GET', '/users')->handler());
+    }
+
+    #[Test]
+    public function aSecondRouteWithTheSameBindingIsRejectedWhateverTheHostCase(): void
+    {
+        $router = (new RouteRegistry())->route(['GET'], '/users', 'api', host: 'api.test', scheme: 'https');
+
+        try {
+            $router->route(['GET'], '/users', 'again', host: 'API.Test', scheme: 'https');
+            self::fail('RouteCompilationException expected');
+        } catch (RouteCompilationException $e) {
+            self::assertSame(RouterCode::DuplicateRoute, $e->errorCode);
+        }
+
+        $router->route(['GET'], '/users', 'insecure', host: 'api.test');
+        self::assertCount(2, $router->routes());
+    }
+
+    #[Test]
+    public function anotherHostsRoutesNeverTurnANotFoundIntoAMethodNotAllowed(): void
+    {
+        $router = (new RouteRegistry())
+            ->route(['POST'], '/users/{id:int}', 'admin', host: 'admin.test')
+            ->get('/users/{id:int}', 'show');
+
+        try {
+            $router->match('DELETE', '/users/7', new MatchContext('www.test'));
+            self::fail('MethodNotAllowedException expected');
+        } catch (MethodNotAllowedException $e) {
+            self::assertSame(['GET', 'HEAD'], $e->allowedMethods);
+        }
+
+        try {
+            $router->match('DELETE', '/users/7', new MatchContext('admin.test'));
+            self::fail('MethodNotAllowedException expected');
+        } catch (MethodNotAllowedException $e) {
+            self::assertSame(['POST', 'GET', 'HEAD'], $e->allowedMethods);
+        }
+
+        $router = (new RouteRegistry())->route(['POST'], '/admin', 'admin', host: 'admin.test');
+        $this->expectException(RouteNotFoundException::class);
+        $router->match('GET', '/admin', new MatchContext('www.test'));
     }
 }

@@ -79,4 +79,33 @@ final class RouteGroupTest extends TestCase
     {
         self::assertSame([], (new RouteGroup('/x'))->resolve());
     }
+
+    #[Test]
+    public function mapBindsAHostAndAScheme(): void
+    {
+        [$route] = (new RouteGroup('/api'))->map(['GET'], '/users', 'h', host: 'api.test', scheme: 'https')->resolve();
+
+        self::assertSame('/api/users', $route->pattern);
+        self::assertSame('api.test', $route->host);
+        self::assertSame('https', $route->scheme);
+    }
+
+    #[Test]
+    public function hostBindsANestedGroupAndTheOuterGroupStillApplies(): void
+    {
+        $group = new RouteGroup('/api', ['auth'], 'api.');
+        $group->get('/health', 'health', 'health')
+            ->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
+                $tenant->get('/users', 'users', 'users')
+                    ->map(['GET'], '/status', 'status', 'status', scheme: 'http');
+            }, 'https');
+
+        $routes = $group->resolve();
+
+        self::assertSame(['/api/health', '/api/users', '/api/status'], array_map(static fn(RouteEntry $route): string => $route->pattern, $routes));
+        self::assertSame(['api.health', 'api.users', 'api.status'], array_map(static fn(RouteEntry $route): ?string => $route->name, $routes));
+        self::assertSame([null, '{tenant}.app.com', '{tenant}.app.com'], array_map(static fn(RouteEntry $route): ?string => $route->host, $routes));
+        self::assertSame([null, 'https', 'http'], array_map(static fn(RouteEntry $route): ?string => $route->scheme, $routes), 'a route keeps its own scheme');
+        self::assertSame(['auth'], $routes[1]->middleware);
+    }
 }

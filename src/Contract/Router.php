@@ -8,6 +8,7 @@ use KaririCode\Router\Core\MatchResult;
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteNotFoundException;
+use KaririCode\Router\ValueObject\MatchContext;
 
 /**
  * Resolves a (method, path) pair to the route that serves it. Both are
@@ -17,7 +18,9 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  * Preconditions: match() expects the path only, without query string;
  * implementations add a missing leading "/". A miss throws, because the
  * caller asked for a route it needs (get semantics); RouteMatcher::match()
- * is the nullable form.
+ * is the nullable form. $context carries the request's host and scheme: a
+ * route bound to either matches only when the context meets it, and the
+ * default context, with neither, meets only unbound routes (ADR-005).
  *
  * Thread-safety: an implementation is built during boot and then only
  * read; registering routes while requests are matched is not supported.
@@ -29,9 +32,10 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  *
  *     $router->addRoute(new RouteEntry(['GET'], '/health', 'HealthCheck'));
  *     $router->match('GET', '/health')->handler(); // 'HealthCheck'
+ *     $router->match('GET', '/dashboard', new MatchContext('acme.app.com', 'https'));
  *
- * References: ADR-002; KaririCode Spec V4.3.3 §8.1 and errata E-036 (get
- * throws, find returns null); RFC 3986 §3.3.
+ * References: ADR-002; ADR-005 (host and scheme); KaririCode Spec V4.3.3
+ * §8.1 and errata E-036 (get throws, find returns null); RFC 3986 §3.3.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.3
  */
@@ -41,7 +45,7 @@ interface Router
      * @throws RouteNotFoundException    when no route has the path
      * @throws MethodNotAllowedException when the path exists for other methods only
      */
-    public function match(string $method, string $uri): MatchResult;
+    public function match(string $method, string $uri, MatchContext $context = new MatchContext()): MatchResult;
 
     public function addRoute(RouteEntry $route): void;
 

@@ -11,6 +11,7 @@ use KaririCode\Router\Matcher\CachedMatcher;
 use KaririCode\Router\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Matcher\StaticMatcher;
 use KaririCode\Router\Tests\Fixture\InMemoryRouteCacheStore;
+use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -25,8 +26,10 @@ final class CachedMatcherTest extends TestCase
         $matcher = new CachedMatcher(self::composite(), $store);
 
         self::assertFalse($matcher->isCached());
-        self::assertSame('show', $matcher->match('GET', '/users/7')?->handler());
-        self::assertSame(['GET', 'HEAD', 'DELETE'], $matcher->allowedMethods('/users/7'));
+        self::assertSame('show', $matcher->match('GET', '/users/7', self::api())?->handler());
+        self::assertNull($matcher->match('GET', '/users/7'), 'the route is bound to api.test over https');
+        self::assertSame(['GET', 'HEAD', 'DELETE'], $matcher->allowedMethods('/users/7', self::api()));
+        self::assertSame(['DELETE'], $matcher->allowedMethods('/users/7'));
         self::assertSame(1, $store->loads, 'the store is read once');
     }
 
@@ -37,7 +40,7 @@ final class CachedMatcherTest extends TestCase
         (new CachedMatcher(self::composite(), $store))->warm();
 
         self::assertSame(1, $store->saves);
-        self::assertSame(1, $store->stored['format'] ?? null);
+        self::assertSame(2, $store->stored['format'] ?? null);
 
         $cached = new CachedMatcher(new CompositeRouteMatcher(), $store);
 
@@ -47,7 +50,8 @@ final class CachedMatcherTest extends TestCase
         self::assertSame(['format' => 'json'], $static->parameters->all());
         self::assertSame(['GET', 'HEAD'], $static->route->methods);
 
-        $dynamic = $cached->match('GET', '/users/7');
+        self::assertNull($cached->match('GET', '/users/7'), 'the table keeps the binding');
+        $dynamic = $cached->match('GET', '/users/7', self::api());
         self::assertSame('show', $dynamic?->handler());
         self::assertSame('users.show', $dynamic->routeName());
         self::assertSame(['tab' => 'profile', 'id' => '7'], $dynamic->parameters->all());
@@ -63,10 +67,44 @@ final class CachedMatcherTest extends TestCase
         self::assertNull($cached->match('GET', '/posts/a/b'));
         self::assertNull($cached->match('GET', '/nope'));
         self::assertSame(['GET', 'HEAD'], $cached->allowedMethods('/health'));
-        self::assertSame(['GET', 'HEAD', 'DELETE'], $cached->allowedMethods('/users/7'));
+        self::assertSame(['GET', 'HEAD', 'DELETE'], $cached->allowedMethods('/users/7', self::api()));
+        self::assertSame(['DELETE'], $cached->allowedMethods('/users/7'));
         self::assertSame(['POST'], $cached->allowedMethods('/posts/a/b'));
-        self::assertSame(['GET', 'HEAD', 'DELETE'], $cached->allowedMethods('/users/0'), 'a path both static and dynamic, without repeats');
+        self::assertSame(['GET', 'HEAD', 'DELETE'], $cached->allowedMethods('/users/0'), 'a path both static and dynamic');
+        self::assertSame(['GET', 'HEAD', 'DELETE'], $cached->allowedMethods('/users/0', self::api()), 'without repeats');
+        self::assertSame('zero', $cached->match('GET', '/users/0', self::api())?->handler(), 'the static tier comes first');
         self::assertSame([], $cached->allowedMethods('/nope'));
+    }
+
+    #[Test]
+    public function aWarmedTableKeepsBindingsAndHostParameters(): void
+    {
+        $composite = new CompositeRouteMatcher();
+        $composite->add(new RouteEntry(['GET'], '/home', 'anywhere'));
+        $composite->add(new RouteEntry(['GET'], '/home', 'tenant.home', host: '{tenant}.app.com', scheme: 'https'));
+        $composite->add(new RouteEntry(['DELETE'], '/home', 'admin.home', host: 'admin.test'));
+        $composite->add(new RouteEntry(['GET'], '/users/{id:int}', 'tenant.user', defaults: ['tenant' => 'www'], host: '{tenant}.app.com'));
+        $composite->add(new RouteEntry(['POST'], '/users/{id:int}', 'admin.user', host: 'admin.test'));
+        $store = new InMemoryRouteCacheStore();
+        (new CachedMatcher($composite, $store))->warm();
+
+        $cached = new CachedMatcher(new CompositeRouteMatcher(), $store);
+        $tenant = new MatchContext('acme.app.com', 'https');
+        $admin = new MatchContext('admin.test');
+
+        self::assertTrue($cached->isCached());
+        self::assertSame('tenant.home', $cached->match('GET', '/home', $tenant)?->handler());
+        self::assertSame(['tenant' => 'acme'], $cached->match('GET', '/home', $tenant)->parameters->all());
+        self::assertSame('anywhere', $cached->match('GET', '/home')?->handler());
+        self::assertSame('anywhere', $cached->match('GET', '/home', new MatchContext('acme.app.com', 'http'))?->handler());
+        self::assertSame(['tenant' => 'acme', 'id' => '7'], $cached->match('GET', '/users/7', $tenant)?->parameters->all());
+        self::assertNull($cached->match('GET', '/users/7'));
+        self::assertSame('admin.user', $cached->match('POST', '/users/7', $admin)?->handler());
+        self::assertSame(['GET'], $cached->allowedMethods('/home'));
+        self::assertSame(['GET', 'DELETE'], $cached->allowedMethods('/home', $admin));
+        self::assertSame([], $cached->allowedMethods('/users/7'));
+        self::assertSame(['GET'], $cached->allowedMethods('/users/7', $tenant));
+        self::assertSame(['POST'], $cached->allowedMethods('/users/7', $admin));
     }
 
     #[Test]
@@ -91,6 +129,21 @@ final class CachedMatcherTest extends TestCase
         $changed->add(new RouteEntry(['POST'], '/posts/{a}/{b}', 'other'));
 
         self::assertFalse((new CachedMatcher($changed, $store))->isCached());
+    }
+
+    #[Test]
+    public function aChangedPatternRouteAloneMakesTheTableStale(): void
+    {
+        $store = new InMemoryRouteCacheStore();
+        (new CachedMatcher(self::composite(), $store))->warm();
+
+        $added = self::composite();
+        $added->add(new RouteEntry(['PUT'], '/posts/{a}/{b}', 'put'));
+        $bound = self::composite();
+        $bound->add(new RouteEntry(['POST'], '/posts/{a}/{b}', 'post', host: 'api.test'));
+
+        self::assertFalse((new CachedMatcher($added, $store))->isCached());
+        self::assertFalse((new CachedMatcher($bound, $store))->isCached());
     }
 
     #[Test]
@@ -181,7 +234,7 @@ final class CachedMatcherTest extends TestCase
         (new CachedMatcher(self::composite(), $store))->warm();
         $valid = $store->stored ?? [];
 
-        foreach ([['format' => 2], ['format' => '1'], ['checksum' => 7], ['static' => 'x'], ['dynamic' => null]] as $change) {
+        foreach ([['format' => 1], ['format' => '2'], ['checksum' => 7], ['static' => 'x'], ['dynamic' => null]] as $change) {
             $store->stored = [...$valid, ...$change];
             self::assertFalse((new CachedMatcher(new CompositeRouteMatcher(), $store))->isCached(), (string) json_encode($change));
         }
@@ -227,6 +280,11 @@ final class CachedMatcherTest extends TestCase
             self::assertStringContainsString('its metadata holds', $e->getMessage());
             self::assertSame(0, $store->saves);
         }
+    }
+
+    private static function api(): MatchContext
+    {
+        return new MatchContext('api.test', 'https');
     }
 
     private static function composite(): CompositeRouteMatcher

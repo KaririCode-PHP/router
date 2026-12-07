@@ -7,6 +7,7 @@ namespace KaririCode\Router\Matcher;
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Core\MatchResult;
 use KaririCode\Router\Core\RouteEntry;
+use KaririCode\Router\ValueObject\MatchContext;
 
 /**
  * The first tier of CompositeRouteMatcher: routes without placeholders, in
@@ -14,8 +15,11 @@ use KaririCode\Router\Core\RouteEntry;
  * /health resolves with one array lookup however many routes exist.
  *
  * Preconditions: add() ignores routes whose pattern has placeholders;
- * RegexMatcher serves those. When two routes claim the same method and
- * path, the first one registered keeps it, as in RegexMatcher; the
+ * RegexMatcher serves those. Routes that share a method and a path differ
+ * by host or scheme (ADR-005): the first one whose binding the context
+ * meets wins, those bound to a host or a scheme before the others, each
+ * group in registration order. When two routes claim the same method, path
+ * and binding, the first one registered keeps it, as in RegexMatcher; the
  * registry rejects such a second route before it gets here.
  *
  * Thread-safety: written during boot, read afterwards.
@@ -28,21 +32,28 @@ use KaririCode\Router\Core\RouteEntry;
  *     $matcher->add(new RouteEntry(['GET', 'HEAD'], '/health', 'HealthCheck'));
  *     $matcher->match('HEAD', '/health')?->handler(); // 'HealthCheck'
  *
- * References: ADR-001 (composite matching); SPEC-001 §5.1.
+ * References: ADR-001 (composite matching); ADR-005 (host and scheme);
+ * SPEC-001 §5.1.
  *
  * @see https://www.php.net/manual/en/language.types.array.php
  */
 final class StaticMatcher implements RouteMatcher
 {
-    /** @var array<string, array<string, RouteEntry>> path to uppercase method to route */
+    /** @var array<string, array<string, non-empty-list<RouteEntry>>> path to uppercase method to routes, bound ones first */
     private array $routes = [];
 
     #[\Override]
-    public function match(string $method, string $uri): ?MatchResult
+    public function match(string $method, string $uri, MatchContext $context = new MatchContext()): ?MatchResult
     {
-        $route = $this->routes[$uri][strtoupper($method)] ?? null;
+        foreach ($this->routes[$uri][strtoupper($method)] ?? [] as $route) {
+            $host = $context->hostParameters($route->hostPattern, $route->scheme);
 
-        return $route === null ? null : new MatchResult($route, $route->defaults, $route->middleware);
+            if ($host !== null) {
+                return new MatchResult($route, [...$route->defaults, ...$host], $route->middleware);
+            }
+        }
+
+        return null;
     }
 
     #[\Override]
@@ -53,20 +64,30 @@ final class StaticMatcher implements RouteMatcher
         }
 
         foreach ($route->methods as $method) {
-            $this->routes[$route->pattern][$method] ??= $route;
+            $routes = [...$this->routes[$route->pattern][$method] ?? [], $route];
+            usort($routes, static fn(RouteEntry $a, RouteEntry $b): int => $b->isBound() <=> $a->isBound());
+            $this->routes[$route->pattern][$method] = $routes;
         }
     }
 
     #[\Override]
-    public function allowedMethods(string $uri): array
+    public function allowedMethods(string $uri, MatchContext $context = new MatchContext()): array
     {
-        return array_keys($this->routes[$uri] ?? []);
+        $allowed = [];
+
+        foreach ($this->routes[$uri] ?? [] as $method => $routes) {
+            if (array_any($routes, static fn(RouteEntry $route): bool => $context->hostParameters($route->hostPattern, $route->scheme) !== null)) {
+                $allowed[] = $method;
+            }
+        }
+
+        return $allowed;
     }
 
     /**
      * The map, for CachedMatcher to write out.
      *
-     * @return array<string, array<string, RouteEntry>>
+     * @return array<string, array<string, non-empty-list<RouteEntry>>>
      */
     public function exportMap(): array
     {

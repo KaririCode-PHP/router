@@ -41,6 +41,105 @@ final class RouteEntryTest extends TestCase
         self::assertSame(['rate' => 10], $route->metadata);
         self::assertSame('api.example.com', $route->host);
         self::assertSame('https', $route->scheme);
+        self::assertSame('api.example.com', $route->hostPattern?->raw);
+        self::assertTrue($route->isBound());
+    }
+
+    #[Test]
+    public function aRouteIsBoundByAHostOrAScheme(): void
+    {
+        $unbound = new RouteEntry(['GET'], '/x', 'h');
+        $scheme = new RouteEntry(['GET'], '/x', 'h', scheme: 'https');
+        $host = new RouteEntry(['GET'], '/x', 'h', host: '{tenant}.app.com');
+
+        self::assertFalse($unbound->isBound());
+        self::assertNull($unbound->hostPattern);
+        self::assertTrue($scheme->isBound());
+        self::assertNull($scheme->hostPattern);
+        self::assertTrue($host->isBound());
+        self::assertSame(['tenant'], $host->hostPattern?->parameterNames);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidSchemes(): iterable
+    {
+        yield 'uppercase' => ['HTTPS'];
+        yield 'empty' => [''];
+        yield 'starts with a digit' => ['1http'];
+        yield 'with a separator' => ['https://'];
+        yield 'with a space' => ['ht tp'];
+    }
+
+    #[Test]
+    #[DataProvider('invalidSchemes')]
+    public function aSchemeIsALowercaseRfc3986Scheme(string $scheme): void
+    {
+        try {
+            new RouteEntry(['GET'], '/x', 'h', scheme: $scheme);
+            self::fail('RouteCompilationException expected');
+        } catch (RouteCompilationException $e) {
+            self::assertSame(RouterCode::InvalidConstraint, $e->errorCode);
+            self::assertSame('[RO_5007] Route "/x" has an invalid constraint for "scheme": a scheme is written as RFC 3986 defines it, in lowercase, such as https.', $e->getMessage());
+        }
+    }
+
+    #[Test]
+    public function schemesWithDigitsAndPunctuationAreAccepted(): void
+    {
+        self::assertSame('svn+ssh', (new RouteEntry(['GET'], '/x', 'h', scheme: 'svn+ssh'))->scheme);
+        self::assertSame('coap.ws-2', (new RouteEntry(['GET'], '/x', 'h', scheme: 'coap.ws-2'))->scheme);
+    }
+
+    #[Test]
+    public function anInvalidHostIsRejected(): void
+    {
+        $this->expectException(RouteCompilationException::class);
+        $this->expectExceptionCode(RouterCode::InvalidConstraint->value);
+
+        new RouteEntry(['GET'], '/x', 'h', host: 'api..example.com');
+    }
+
+    #[Test]
+    public function aNameUsedByTheHostAndThePathIsRejected(): void
+    {
+        try {
+            new RouteEntry(['GET'], '/users/{id}[/{tab}]', 'h', host: '{tenant}.{tab}.example.com');
+            self::fail('RouteCompilationException expected');
+        } catch (RouteCompilationException $e) {
+            self::assertSame(RouterCode::DuplicateParameter, $e->errorCode);
+            self::assertSame('[RO_5001] Route pattern "{tenant}.{tab}.example.com/users/{id}[/{tab}]" names the parameter "tab" twice.', $e->getMessage());
+        }
+    }
+
+    #[Test]
+    public function withInheritedHostFillsOnlyWhatTheRouteLacks(): void
+    {
+        $route = new RouteEntry(['GET'], '/stats', ['Admin', 'stats'], 'stats', ['etag'], ['x' => 'y'], ['k' => 1]);
+
+        $inherited = $route->withInheritedHost('{tenant}.app.com', 'https');
+        self::assertSame('{tenant}.app.com', $inherited->host);
+        self::assertSame('https', $inherited->scheme);
+        self::assertSame(['tenant'], $inherited->hostPattern?->parameterNames);
+        self::assertNull($route->host, 'the original is unchanged');
+
+        $own = (new RouteEntry(['GET'], '/x', 'h', host: 'api.test'))->withInheritedHost('{tenant}.app.com', 'https');
+        self::assertSame('api.test', $own->host);
+        self::assertSame('https', $own->scheme);
+
+        $both = (new RouteEntry(['GET'], '/x', 'h', host: 'api.test', scheme: 'wss'))->withInheritedHost('other.test', 'https');
+        self::assertSame('api.test', $both->host);
+        self::assertSame('wss', $both->scheme);
+
+        self::assertNull($route->withInheritedHost(null)->host);
+        self::assertSame(['GET'], $inherited->methods);
+        self::assertSame('/stats', $inherited->pattern);
+        self::assertSame(['Admin', 'stats'], $inherited->handler);
+        self::assertSame('stats', $inherited->name);
+        self::assertSame(['etag'], $inherited->middleware);
+        self::assertSame(['x' => 'y'], $inherited->defaults);
+        self::assertSame(['k' => 1], $inherited->metadata);
     }
 
     #[Test]

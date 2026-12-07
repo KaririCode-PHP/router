@@ -19,6 +19,7 @@ use KaririCode\Router\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Middleware\MiddlewarePipeline;
 use KaririCode\Router\Tests\Fixture\Controller\UserController;
 use KaririCode\Router\Tests\Fixture\TraceMiddleware;
+use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -53,27 +54,31 @@ final class FullLifecycleTest extends TestCase
         $statistics = new MatchStatistics();
         $router = new ObservedRouter($registry, $statistics);
 
-        self::assertSame([UserController::class, 'show'], $router->match('GET', '/api/v1/users/42')->handler());
+        $admin = new MatchContext('Admin.Example.com:443', 'WSS');
+
+        self::assertSame([UserController::class, 'show'], $router->match('GET', '/api/v1/users/42', $admin)->handler());
         self::assertSame('admin.users.delete', $router->match('DELETE', '/admin/users/9')->routeName());
         self::assertSame(['page' => '1'], $router->match('POST', '/search')->parameters->all());
         self::assertSame('api.admin.stats', $router->match('GET', '/api/admin/stats')->routeName());
 
         try {
-            $router->match('PUT', '/api/v1/users/42');
+            $router->match('PUT', '/api/v1/users/42', $admin);
             self::fail('MethodNotAllowedException expected');
         } catch (MethodNotAllowedException $e) {
             self::assertSame(['GET', 'HEAD'], $e->allowedMethods);
         }
 
-        try {
-            $router->match('GET', '/nowhere');
-            self::fail('RouteNotFoundException expected');
-        } catch (RouteNotFoundException) {
+        foreach ([['/nowhere', new MatchContext()], ['/api/v1/users/42', new MatchContext()], ['/api/v1/users/42', new MatchContext('admin.example.com', 'https')]] as [$path, $context]) {
+            try {
+                $router->match('GET', $path, $context);
+                self::fail('RouteNotFoundException expected for ' . $path);
+            } catch (RouteNotFoundException) {
+            }
         }
 
         self::assertSame(4, $statistics->matches);
         self::assertSame(1, $statistics->methodNotAllowed);
-        self::assertSame(1, $statistics->notFound);
+        self::assertSame(3, $statistics->notFound);
 
         $generator = new RouteUrlGenerator($registry);
         self::assertSame('/api/v1/users/42', $generator->generate('users.show', ['id' => 42]));
@@ -106,8 +111,10 @@ final class FullLifecycleTest extends TestCase
         $router = new RouteRegistry($matcher);
 
         self::assertTrue($matcher->isCached());
-        self::assertSame([UserController::class, 'show'], $router->match('GET', '/api/v1/users/7')->handler());
-        self::assertSame(['format' => 'json', 'id' => '7'], $router->match('HEAD', '/api/v1/users/7')->parameters->all());
+        $admin = new MatchContext('admin.example.com', 'wss');
+
+        self::assertSame([UserController::class, 'show'], $router->match('GET', '/api/v1/users/7', $admin)->handler());
+        self::assertSame(['format' => 'json', 'id' => '7'], $router->match('HEAD', '/api/v1/users/7', $admin)->parameters->all());
         self::assertSame('health', $router->match('GET', '/health')->routeName());
 
         $this->expectException(MethodNotAllowedException::class);

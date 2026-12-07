@@ -11,6 +11,7 @@ use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Matcher\CompositeRouteMatcher;
+use KaririCode\Router\ValueObject\MatchContext;
 
 /**
  * The application's routing table: routes are registered here during boot,
@@ -21,9 +22,11 @@ use KaririCode\Router\Matcher\CompositeRouteMatcher;
  * route must satisfy to enter it.
  *
  * Preconditions: addRoute() rejects, with RouteCompilationException, a
- * pattern that does not start with "/", a second route for a method and
- * pattern already registered, and a second route with a name already
- * taken: each would make one route unreachable or one name ambiguous. The
+ * pattern that does not start with "/", a second route for a method,
+ * pattern, host and scheme already registered (hosts compared without
+ * case), and a second route with a name already taken: each would make one
+ * route unreachable or one name ambiguous. Routes that differ only by host
+ * or scheme coexist; the request's MatchContext picks one (ADR-005). The
  * fluent get() registers HEAD with GET (RFC 9110 §9.3.2). match() adds a
  * missing leading "/" and matches the path as given, without decoding.
  *
@@ -41,10 +44,16 @@ use KaririCode\Router\Matcher\CompositeRouteMatcher;
  *             $admin->get('/stats', [AdminController::class, 'stats'], 'stats');
  *         }, middleware: ['auth.admin'], namePrefix: 'admin.');
  *
+ *     $router->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
+ *         $tenant->get('/dashboard', [DashboardController::class, 'show'], 'dashboard');
+ *     }, scheme: 'https');
+ *
  *     $router->match('GET', '/users/42')->parameters->get('id'); // '42'
  *     $router->namedRoute('admin.stats')?->pattern;                // '/admin/stats'
+ *     $router->match('GET', '/dashboard', new MatchContext('acme.app.com', 'https'))->parameters->get('tenant'); // 'acme'
  *
- * References: ADR-001, ADR-002; SPEC-001 §2; RFC 9110 §9.3.2 (HEAD).
+ * References: ADR-001, ADR-002, ADR-005; SPEC-001 §2; RFC 9110 §9.3.2
+ * (HEAD).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.3.2
  */
@@ -56,7 +65,7 @@ final class RouteRegistry implements Router
     /** @var array<string, RouteEntry> */
     private array $named = [];
 
-    /** @var array<string, true> "METHOD pattern" of every registered route */
+    /** @var array<string, true> "METHOD pattern host scheme" of every registered route, the host lowercase */
     private array $claimed = [];
 
     public function __construct(
@@ -80,8 +89,10 @@ final class RouteRegistry implements Router
         array $middleware = [],
         array $defaults = [],
         array $metadata = [],
+        ?string $host = null,
+        ?string $scheme = null,
     ): self {
-        $this->addRoute(new RouteEntry($methods, $pattern, $handler, $name, $middleware, $defaults, $metadata));
+        $this->addRoute(new RouteEntry($methods, $pattern, $handler, $name, $middleware, $defaults, $metadata, $host, $scheme));
 
         return $this;
     }
@@ -153,6 +164,24 @@ final class RouteRegistry implements Router
     }
 
     /**
+     * Registers the routes $define adds, bound to $host and, when given,
+     * $scheme; a route that names its own host or scheme keeps it (ADR-005).
+     *
+     * @param callable(RouteGroup): void $define
+     */
+    public function host(string $host, callable $define, ?string $scheme = null): self
+    {
+        $group = new RouteGroup();
+        $define($group);
+
+        foreach ($group->resolve() as $route) {
+            $this->addRoute($route->withInheritedHost($host, $scheme));
+        }
+
+        return $this;
+    }
+
+    /**
      * @throws RouteCompilationException when the pattern does not start with "/", or the route or its name is taken
      */
     #[\Override]
@@ -163,7 +192,7 @@ final class RouteRegistry implements Router
         }
 
         foreach ($route->methods as $method) {
-            if (isset($this->claimed[$method . ' ' . $route->pattern])) {
+            if (isset($this->claimed[self::claim($method, $route)])) {
                 throw RouteCompilationException::duplicateRoute($method, $route->pattern);
             }
         }
@@ -176,7 +205,7 @@ final class RouteRegistry implements Router
         $this->routes[] = $route;
 
         foreach ($route->methods as $method) {
-            $this->claimed[$method . ' ' . $route->pattern] = true;
+            $this->claimed[self::claim($method, $route)] = true;
         }
 
         if ($route->name !== null) {
@@ -185,16 +214,16 @@ final class RouteRegistry implements Router
     }
 
     #[\Override]
-    public function match(string $method, string $uri): MatchResult
+    public function match(string $method, string $uri, MatchContext $context = new MatchContext()): MatchResult
     {
         $path = '/' . ltrim($uri, '/');
-        $result = $this->matcher->match($method, $path);
+        $result = $this->matcher->match($method, $path, $context);
 
         if ($result !== null) {
             return $result;
         }
 
-        $allowed = $this->matcher->allowedMethods($path);
+        $allowed = $this->matcher->allowedMethods($path, $context);
 
         throw $allowed === [] ? RouteNotFoundException::forRequest() : MethodNotAllowedException::allowing($allowed);
     }
@@ -209,5 +238,11 @@ final class RouteRegistry implements Router
     public function namedRoute(string $name): ?RouteEntry
     {
         return $this->named[$name] ?? null;
+    }
+
+    /** The key that makes a method, pattern, host and scheme one route: hosts compare without case (RFC 4343). */
+    private static function claim(string $method, RouteEntry $route): string
+    {
+        return sprintf('%s %s %s %s', $method, $route->pattern, strtolower($route->host ?? ''), $route->scheme ?? '');
     }
 }

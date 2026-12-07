@@ -6,6 +6,7 @@ namespace KaririCode\Router\Core;
 
 use Closure;
 use KaririCode\Router\Exception\RouteCompilationException;
+use KaririCode\Router\ValueObject\HostPattern;
 use KaririCode\Router\ValueObject\RoutePattern;
 
 /**
@@ -18,13 +19,16 @@ use KaririCode\Router\ValueObject\RoutePattern;
  * The handler is a definition, not a call: the router never invokes it. A
  * dispatcher resolves `'Controller::action'`, `[Controller::class,
  * 'action']` or a service id to something callable, which is why a plain
- * callable array is accepted even for instance methods. Host and scheme
- * are carried for the dispatcher too: no matcher reads them yet (ADR-005
- * proposes host and scheme matching).
+ * callable array is accepted even for instance methods. A host or a scheme
+ * binds the route: it matches only a request whose MatchContext meets them,
+ * and a host placeholder such as {tenant}.app.com adds a parameter
+ * (ADR-005).
  *
- * Preconditions: the constructor compiles the pattern and checks every
- * method against the RFC 9110 token grammar and the handler for emptiness,
- * throwing RouteCompilationException, so an entry that exists is valid.
+ * Preconditions: the constructor compiles the pattern and the host, checks
+ * every method against the RFC 9110 token grammar, the scheme against RFC
+ * 3986 (lowercase) and the handler for emptiness, and rejects a name used
+ * by both the host and the path, throwing RouteCompilationException, so an
+ * entry that exists is valid.
  * The registry also requires the pattern to start with "/", which a group
  * entry gets from its prefix. Defaults fill parameters the path did not
  * provide; metadata must hold only scalars, null and arrays of those for
@@ -40,10 +44,12 @@ use KaririCode\Router\ValueObject\RoutePattern;
  *     $route->methods;              // ['GET']
  *     $route->matchUri('/users/7'); // ['id' => '7']
  *     $route->withPrefix('/api')->pattern; // '/api/users/{id:int}'
+ *     $route->withInheritedHost('{tenant}.app.com', 'https')->hostPattern?->parameterNames; // ['tenant']
  *
- * References: ADR-002 (protocol-agnostic design); SPEC-001 §2; RFC 9110
- * §5.6.2 (token) and §9.1 (methods are case-sensitive; the router stores
- * them uppercased).
+ * References: ADR-002 (protocol-agnostic design); ADR-005 (host and
+ * scheme); SPEC-001 §2; RFC 9110 §5.6.2 (token) and §9.1 (methods are
+ * case-sensitive; the router stores them uppercased); RFC 3986 §3.1
+ * (scheme).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.1
  */
@@ -52,8 +58,14 @@ final readonly class RouteEntry
     /** An RFC 9110 token that starts with a letter, uppercase. */
     private const string METHOD_TOKEN = "/\\A[A-Z][!#$%&'*+.^_`|~0-9A-Z-]*\\z/";
 
+    /** An RFC 3986 scheme, in its canonical lowercase form. */
+    private const string SCHEME = '/\A[a-z][a-z0-9+.-]*\z/';
+
     /** The pattern, compiled when the entry was built. */
     public RoutePattern $compiledPattern;
+
+    /** The host, compiled when the entry was built; null when the route is not bound to a host. */
+    public ?HostPattern $hostPattern;
 
     /** @var non-empty-list<string> uppercase, without repeats, in the order given */
     public array $methods;
@@ -77,6 +89,7 @@ final readonly class RouteEntry
         public ?string $scheme = null,
     ) {
         $this->compiledPattern = new RoutePattern($pattern);
+        $this->hostPattern = self::hostOf($host, $scheme, $this->compiledPattern);
         $this->methods = self::methodsOf($methods, $pattern);
 
         if (!self::isUsableHandler($handler)) {
@@ -115,6 +128,12 @@ final readonly class RouteEntry
         return in_array(strtoupper($method), $this->methods, true);
     }
 
+    /** True when the route is bound to a host or a scheme (ADR-005). */
+    public function isBound(): bool
+    {
+        return $this->host !== null || $this->scheme !== null;
+    }
+
     /** A copy whose pattern starts with $prefix; a trailing "/" of the prefix is dropped. */
     public function withPrefix(string $prefix): self
     {
@@ -147,6 +166,25 @@ final readonly class RouteEntry
     }
 
     /**
+     * A copy that takes $host and $scheme where it names none: what a group
+     * or a controller passes down to its routes (ADR-005).
+     */
+    public function withInheritedHost(?string $host, ?string $scheme = null): self
+    {
+        return new self(
+            methods: $this->methods,
+            pattern: $this->pattern,
+            handler: $this->handler,
+            name: $this->name,
+            middleware: $this->middleware,
+            defaults: $this->defaults,
+            metadata: $this->metadata,
+            host: $this->host ?? $host,
+            scheme: $this->scheme ?? $scheme,
+        );
+    }
+
+    /**
      * @param list<string>|null $middleware
      */
     private function copy(?string $pattern = null, ?array $middleware = null, ?string $name = null): self
@@ -162,6 +200,21 @@ final readonly class RouteEntry
             host: $this->host,
             scheme: $this->scheme,
         );
+    }
+
+    /**
+     * The compiled host, after checking the scheme and that no parameter is named by both the host and the path.
+     */
+    private static function hostOf(?string $host, ?string $scheme, RoutePattern $path): ?HostPattern
+    {
+        if ($scheme !== null && preg_match(self::SCHEME, $scheme) !== 1) {
+            throw RouteCompilationException::invalidConstraint($path->raw, 'scheme', 'a scheme is written as RFC 3986 defines it, in lowercase, such as https');
+        }
+
+        $compiled = $host === null ? null : new HostPattern($host);
+        $shared = array_values(array_intersect($compiled->parameterNames ?? [], $path->parameterNames));
+
+        return $shared === [] ? $compiled : throw RouteCompilationException::duplicateParameter(($host ?? '') . $path->raw, $shared[0]);
     }
 
     /**

@@ -8,6 +8,7 @@ use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Matcher\RegexMatcher;
 use KaririCode\Router\Matcher\StaticMatcher;
+use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -52,5 +53,23 @@ final class CompositeRouteMatcherTest extends TestCase
         self::assertSame($regex, $matcher->regexMatcher);
         self::assertArrayHasKey('/a', $static->exportMap());
         self::assertCount(1, $regex->exportRoutes()['GET']);
+    }
+
+    #[Test]
+    public function bindingsFilterInsideEachTierWithoutReorderingThem(): void
+    {
+        $matcher = new CompositeRouteMatcher();
+        $matcher->add(new RouteEntry(['GET'], '/{section}', 'tenant.section', host: '{tenant}.app.com'));
+        $matcher->add(new RouteEntry(['GET'], '/users', 'users'));
+        $matcher->add(new RouteEntry(['POST'], '/users', 'tenant.users.store', host: '{tenant}.app.com'));
+
+        $tenant = new MatchContext('acme.app.com');
+
+        self::assertSame('users', $matcher->match('GET', '/users', $tenant)?->handler(), 'a static route still beats a bound pattern');
+        self::assertSame(['section' => 'billing', 'tenant' => 'acme'], $matcher->match('GET', '/billing', $tenant)?->parameters->all());
+        self::assertNull($matcher->match('GET', '/billing'));
+        self::assertSame('tenant.users.store', $matcher->match('POST', '/users', $tenant)?->handler());
+        self::assertSame(['GET'], $matcher->allowedMethods('/users'));
+        self::assertSame(['GET', 'POST'], $matcher->allowedMethods('/users', $tenant));
     }
 }

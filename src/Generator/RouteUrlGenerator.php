@@ -22,7 +22,9 @@ use KaririCode\Router\Exception\UrlGenerationException;
  * of its parameters, or of a part nested in it, is given with a value other
  * than its default; the parts around it are written too, and a parameter
  * they need comes from $parameters or the defaults. Parameters the route
- * does not name join the query string, then $query, encoded per RFC 3986.
+ * names in neither its path nor its host join the query string, then
+ * $query, encoded per RFC 3986; host parameters are left to withBase(),
+ * since the path does not carry them (ADR-005).
  *
  * Preconditions: the route is registered under that name. withBase()
  * prepends a scheme and host, or a base path, without its trailing "/".
@@ -41,7 +43,7 @@ use KaririCode\Router\Exception\UrlGenerationException;
  *     // 'https://api.example.com/users?page=2'
  *
  * References: RFC 3986 §2.1, §3.3 and §5.3; SPEC-001 §6; ADR-004
- * (optional parts).
+ * (optional parts); ADR-005 (host parameters).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-2.1
  */
@@ -71,7 +73,8 @@ final readonly class RouteUrlGenerator implements UrlGenerator
             }
         }
 
-        $extra = array_diff_key($parameters, array_flip($route->compiledPattern->parameterNames));
+        $named = [...$route->compiledPattern->parameterNames, ...($route->hostPattern->parameterNames ?? [])];
+        $extra = array_diff_key($parameters, array_flip($named));
         $queryString = http_build_query([...$extra, ...$query], '', '&', PHP_QUERY_RFC3986);
 
         return $this->baseUri . $path . ($queryString === '' ? '' : '?' . $queryString);

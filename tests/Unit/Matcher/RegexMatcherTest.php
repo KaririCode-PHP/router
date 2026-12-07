@@ -6,6 +6,7 @@ namespace KaririCode\Router\Tests\Unit\Matcher;
 
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Matcher\RegexMatcher;
+use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -82,7 +83,7 @@ final class RegexMatcherTest extends TestCase
         $matcher->add(new RouteEntry(['GET'], '/b/{x}', 'b'));
 
         self::assertSame('b', $matcher->match('GET', '/b/1')?->handler());
-        self::assertCount(2, $matcher->exportRoutes()['GET']);
+        self::assertCount(2, $matcher->exportRoutes()['GET'][' ']);
     }
 
     #[Test]
@@ -125,5 +126,59 @@ final class RegexMatcherTest extends TestCase
         self::assertNull($matcher->match('GET', "/users/1\n"));
         self::assertNull($matcher->match('GET', "/users/\xC3\x28"));
         self::assertSame([], $matcher->allowedMethods("/users/1\n"));
+    }
+
+    #[Test]
+    public function aBoundRouteAddsItsHostParameters(): void
+    {
+        $matcher = new RegexMatcher();
+        $matcher->add(new RouteEntry(['GET'], '/users/{id:int}', 'tenant.user', defaults: ['tab' => 'profile'], host: '{tenant}.app.com'));
+
+        $result = $matcher->match('GET', '/users/7', new MatchContext('acme.app.com'));
+        self::assertSame('tenant.user', $result?->handler());
+        self::assertSame(['tab' => 'profile', 'id' => '7', 'tenant' => 'acme'], $result->parameters->all());
+        self::assertNull($matcher->match('GET', '/users/7'));
+        self::assertNull($matcher->match('GET', '/users/7', new MatchContext('acme.other.com')));
+        self::assertSame([], $matcher->allowedMethods('/users/7'));
+        self::assertSame(['GET'], $matcher->allowedMethods('/users/7', new MatchContext('acme.app.com')));
+        self::assertSame([], $matcher->allowedMethods('/users/x', new MatchContext('acme.app.com')));
+    }
+
+    #[Test]
+    public function chunksNeverMixBindingsAndUnboundRoutesComeLast(): void
+    {
+        $matcher = new RegexMatcher();
+        $matcher->add(new RouteEntry(['GET'], '/{page}', 'catch-all'));
+        $matcher->add(new RouteEntry(['GET'], '/{section}', 'admin', host: 'admin.test'));
+        $matcher->add(new RouteEntry(['GET'], '/{slug}', 'secure', scheme: 'https'));
+        $matcher->add(new RouteEntry(['GET'], '/{name}', 'admin.too', host: 'admin.test'));
+
+        self::assertSame('admin', $matcher->match('GET', '/users', new MatchContext('admin.test', 'https'))?->handler());
+        self::assertSame('secure', $matcher->match('GET', '/users', new MatchContext('www.test', 'https'))?->handler());
+        self::assertSame('catch-all', $matcher->match('GET', '/users', new MatchContext('www.test', 'http'))?->handler());
+        self::assertSame('catch-all', $matcher->match('GET', '/users')?->handler());
+
+        $chunks = $matcher->exportCompiled()['GET'];
+        self::assertCount(3, $chunks);
+        self::assertSame(['admin', 'admin.too'], array_map(static fn(RouteEntry $route): mixed => $route->handler, $chunks[0]['routes']));
+        self::assertSame(['secure'], array_map(static fn(RouteEntry $route): mixed => $route->handler, $chunks[1]['routes']));
+        self::assertSame(['catch-all'], array_map(static fn(RouteEntry $route): mixed => $route->handler, $chunks[2]['routes']));
+        self::assertSame([' ', 'admin.test ', ' https'], array_keys($matcher->exportRoutes()['GET']), 'exported in registration order');
+    }
+
+    #[Test]
+    public function aBindingWithMoreRoutesThanAChunkSpansSeveralChunks(): void
+    {
+        $matcher = new RegexMatcher();
+
+        for ($i = 0; $i < 31; ++$i) {
+            $matcher->add(new RouteEntry(['GET'], '/r' . $i . '/{id}', 'r' . $i, host: '{tenant}.app.com'));
+        }
+
+        $matcher->add(new RouteEntry(['GET'], '/r30/{id}', 'unbound'));
+
+        self::assertCount(3, $matcher->exportCompiled()['GET']);
+        self::assertSame(['id' => '5', 'tenant' => 'acme'], $matcher->match('GET', '/r30/5', new MatchContext('acme.app.com'))?->parameters->all());
+        self::assertSame('unbound', $matcher->match('GET', '/r30/5')?->handler());
     }
 }

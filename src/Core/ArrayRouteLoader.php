@@ -22,12 +22,17 @@ use KaririCode\Router\Exception\RouteFileException;
  *         ['group' => '/admin', 'middleware' => ['auth.admin'], 'name_prefix' => 'admin.', 'routes' => [
  *             ['GET', '/stats', [AdminController::class, 'stats'], 'stats'],
  *         ]],
+ *         ['group' => '', 'host' => '{tenant}.app.com', 'scheme' => 'https', 'routes' => [
+ *             ['GET', '/dashboard', 'DashboardAction', 'dashboard'],
+ *         ]],
  *     ];
  *
  * A route has its methods first ("GET", "GET|POST" or a list), then the
- * pattern and the handler, then an optional name; "middleware" and
- * "defaults" are optional keys. A group has "group" (the prefix) and
- * "routes", optionally "middleware" and "name_prefix"; groups nest.
+ * pattern and the handler, then an optional name; "middleware",
+ * "defaults", "host" and "scheme" are optional keys. A group has "group"
+ * (the prefix) and "routes", optionally "middleware", "name_prefix",
+ * "host" and "scheme"; groups nest, and a route that names its own host or
+ * scheme keeps it (ADR-005).
  *
  * Preconditions: entries are checked as they are read and the first entry
  * of the wrong shape throws RouteFileException with its position; the
@@ -44,7 +49,7 @@ use KaririCode\Router\Exception\RouteFileException;
  *         $router->addRoute($route);
  *     }
  *
- * References: SPEC-001 §2.5 (route files); ADR-002; ADR-009.
+ * References: SPEC-001 §2.5 (route files); ADR-002; ADR-005; ADR-009.
  *
  * @see https://www.php.net/manual/en/function.require.php
  */
@@ -122,10 +127,11 @@ final readonly class ArrayRouteLoader
         }
 
         $middleware = self::strings($definition['middleware'] ?? [], $position, 'middleware');
+        [$host, $scheme] = self::binding($definition, $position);
 
         return array_map(
-            static function (RouteEntry $route) use ($prefix, $middleware, $namePrefix): RouteEntry {
-                $route = $route->withPrefix($prefix)->withPrependedMiddleware($middleware);
+            static function (RouteEntry $route) use ($prefix, $middleware, $namePrefix, $host, $scheme): RouteEntry {
+                $route = $route->withPrefix($prefix)->withPrependedMiddleware($middleware)->withInheritedHost($host, $scheme);
 
                 return $namePrefix === null ? $route : $route->withNamePrefix($namePrefix);
             },
@@ -139,6 +145,7 @@ final readonly class ArrayRouteLoader
     private static function route(array $definition, string $position): RouteEntry
     {
         [$pattern, $handler, $name] = self::routeFields($definition, $position);
+        [$host, $scheme] = self::binding($definition, $position);
 
         return new RouteEntry(
             methods: self::methods($definition[0] ?? null, $position),
@@ -147,7 +154,26 @@ final readonly class ArrayRouteLoader
             name: $name,
             middleware: self::strings($definition['middleware'] ?? [], $position, 'middleware'),
             defaults: self::stringMap($definition['defaults'] ?? [], $position),
+            host: $host,
+            scheme: $scheme,
         );
+    }
+
+    /**
+     * The optional "host" and "scheme" of a route or a group.
+     *
+     * @param array<array-key, mixed> $definition
+     *
+     * @return array{?string, ?string}
+     */
+    private static function binding(array $definition, string $position): array
+    {
+        return [self::text($definition['host'] ?? null, $position, 'host'), self::text($definition['scheme'] ?? null, $position, 'scheme')];
+    }
+
+    private static function text(mixed $value, string $position, string $key): ?string
+    {
+        return $value === null || is_string($value) ? $value : throw RouteFileException::invalidDefinition($position, sprintf('"%s" is a string', $key));
     }
 
     /**

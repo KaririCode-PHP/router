@@ -10,6 +10,7 @@ use KaririCode\Router\Core\RouteRegistry;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Tests\Fixture\RecordingObserver;
+use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -70,5 +71,18 @@ final class ObservedRouterTest extends TestCase
 
         self::assertSame([$route], $registry->routes());
         self::assertSame([$route], $router->routes());
+    }
+
+    #[Test]
+    public function theContextReachesTheInnerRouter(): void
+    {
+        $inner = (new RouteRegistry())->route(['GET'], '/dashboard', 'dashboard', host: '{tenant}.app.com');
+        $observer = new RecordingObserver();
+        $router = new ObservedRouter($inner, $observer);
+
+        self::assertSame(['tenant' => 'acme'], $router->match('GET', '/dashboard', new MatchContext('acme.app.com'))->parameters->all());
+
+        $this->expectException(RouteNotFoundException::class);
+        $router->match('GET', '/dashboard');
     }
 }

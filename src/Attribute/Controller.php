@@ -12,9 +12,9 @@ use Attribute;
  * the host and scheme a route inherits when it sets none.
  *
  * Preconditions: AttributeRouteLoader joins the prefix and each pattern as
- * written, dropping only a trailing "/" of the prefix. Host and scheme are
- * carried to the route for the dispatcher; no matcher reads them yet
- * (ADR-005, proposed).
+ * written, dropping only a trailing "/" of the prefix. Host and scheme bind
+ * the routes: they match only a request whose MatchContext meets them, and
+ * RouteEntry checks both when the loader builds the route (ADR-005).
  *
  * Thread-safety: immutable.
  *
@@ -28,6 +28,9 @@ use Attribute;
  *         #[Route('/{id:int}', name: 'show')] // GET /api/v1/users/{id:int}, users.show
  *         public function show(): void {}
  *     }
+ *
+ *     #[Controller(host: '{tenant}.app.com', scheme: 'https')]
+ *     final class DashboardController {}
  *
  * References: SPEC-001 §2.4; ADR-005; PHP attributes.
  *

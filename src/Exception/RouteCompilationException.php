@@ -14,6 +14,8 @@ use KaririCode\Exception\ConfigurationException;
  *
  *     5000–5004  the pattern, its placeholders, its methods or its handler
  *     5005–5006  a second route with the same method and pattern, or name
+ *     5007–5008  a constraint: an expression, a host or a scheme; or where()
+ *                naming a parameter the pattern does not have
  *     5040–5042  a route, matcher or cache key the cached table cannot hold
  *
  * Preconditions: the message names the route by its pattern or name and the
@@ -57,12 +59,21 @@ final class RouteCompilationException extends ConfigurationException
         );
     }
 
-    /** A constraint that cannot be used: a parameter expression, a host pattern or a scheme. */
+    /** A constraint a route cannot use: a parameter expression or a scheme. */
     public static function invalidConstraint(string $pattern, string $subject, string $problem): self
     {
         return new self(
             RouterCode::InvalidConstraint,
             sprintf('Route %s has an invalid constraint for %s: %s.', self::quote($pattern), self::quote($subject), $problem),
+        );
+    }
+
+    /** A host pattern a route cannot be bound to (ADR-005). */
+    public static function invalidHost(string $host, string $problem): self
+    {
+        return new self(
+            RouterCode::InvalidConstraint,
+            sprintf('Host pattern %s is invalid: %s.', self::quote($host), $problem),
         );
     }
 

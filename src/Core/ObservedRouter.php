@@ -8,6 +8,7 @@ use KaririCode\Router\Contract\MatchObserver;
 use KaririCode\Router\Contract\Router;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteNotFoundException;
+use KaririCode\Router\ValueObject\MatchContext;
 
 /**
  * A Router that times every match on the monotonic clock and reports the
@@ -42,12 +43,12 @@ final readonly class ObservedRouter implements Router
     ) {}
 
     #[\Override]
-    public function match(string $method, string $uri): MatchResult
+    public function match(string $method, string $uri, MatchContext $context = new MatchContext()): MatchResult
     {
         $started = self::now();
 
         try {
-            $result = $this->router->match($method, $uri);
+            $result = $this->router->match($method, $uri, $context);
         } catch (RouteNotFoundException|MethodNotAllowedException $failure) {
             $this->observer->routeMissed($method, $failure, self::since($started));
 

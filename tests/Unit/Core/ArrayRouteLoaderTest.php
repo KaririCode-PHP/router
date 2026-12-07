@@ -84,6 +84,7 @@ final class ArrayRouteLoaderTest extends TestCase
         yield 'handler missing' => [[['GET', '/x']], 'a route is'];
         yield 'handler of the wrong shape' => [[['GET', '/x', ['A', 'b', 'c']]], 'a route is'];
         yield 'handler pair of non-strings' => [[['GET', '/x', ['A', 1]]], 'a route is'];
+        yield 'handler pair with a non-string class' => [[['GET', '/x', [1, 'b']]], 'a route is'];
         yield 'handler map' => [[['GET', '/x', ['a' => 'A', 'b' => 'b']]], 'a route is'];
         yield 'name is not a string' => [[['GET', '/x', 'h', 7]], 'a route is'];
         yield 'methods are not strings' => [[[[1], '/x', 'h']], '"methods" is a list of strings'];
@@ -97,6 +98,10 @@ final class ArrayRouteLoaderTest extends TestCase
         yield 'group without routes' => [[['group' => '/a']], 'a group has'];
         yield 'group name prefix not a string' => [[['group' => '/a', 'routes' => [], 'name_prefix' => 1]], 'a group has'];
         yield 'group middleware not strings' => [[['group' => '/a', 'routes' => [], 'middleware' => [1]]], '"middleware" is a list of strings'];
+        yield 'host is not a string' => [[['GET', '/x', 'h', 'host' => ['api.test']]], 'entry 1 of the root is invalid: "host" is a string'];
+        yield 'scheme is not a string' => [[['GET', '/x', 'h', 'scheme' => 443]], '"scheme" is a string'];
+        yield 'group host is not a string' => [[['group' => '/a', 'routes' => [], 'host' => false]], '"host" is a string'];
+        yield 'group scheme is not a string' => [[['group' => '/a', 'routes' => [], 'scheme' => true]], '"scheme" is a string'];
         yield 'nested position' => [[['GET', '/ok', 'h'], ['group' => '/admin', 'routes' => [['GET', '/a', 'h'], 'oops']]], 'entry 2 of group "/admin" is invalid'];
     }
 
@@ -114,5 +119,32 @@ final class ArrayRouteLoaderTest extends TestCase
             self::assertSame(RouterCode::InvalidRouteDefinition, $e->errorCode);
             self::assertStringContainsString($message, $e->getMessage());
         }
+    }
+
+    #[Test]
+    public function routesAndGroupsBindAHostAndAScheme(): void
+    {
+        $routes = (new ArrayRouteLoader())->load([
+            ['GET', '/status', 'status', 'host' => 'status.test', 'scheme' => 'https'],
+            ['group' => '/t', 'host' => '{tenant}.app.com', 'scheme' => 'https', 'routes' => [
+                ['GET', '/dashboard', 'dashboard'],
+                ['GET', '/legacy', 'legacy', 'scheme' => 'http'],
+                ['group' => '', 'host' => 'admin.app.com', 'routes' => [['GET', '/admin', 'admin']]],
+            ]],
+        ]);
+
+        self::assertSame(['/status', '/t/dashboard', '/t/legacy', '/t/admin'], array_map(static fn(RouteEntry $route): string => $route->pattern, $routes));
+        self::assertSame(['status.test', '{tenant}.app.com', '{tenant}.app.com', 'admin.app.com'], array_map(static fn(RouteEntry $route): ?string => $route->host, $routes));
+        self::assertSame(['https', 'https', 'http', 'https'], array_map(static fn(RouteEntry $route): ?string => $route->scheme, $routes));
+        self::assertSame([null, null], [(new ArrayRouteLoader())->load([['GET', '/x', 'h']])[0]->host, (new ArrayRouteLoader())->load([['GET', '/x', 'h']])[0]->scheme]);
+    }
+
+    #[Test]
+    public function everyMiddlewareAndDefaultIsKept(): void
+    {
+        [$route] = (new ArrayRouteLoader())->load([['GET', '/x/{a}/{b}', 'h', 'middleware' => ['auth', 'etag'], 'defaults' => ['a' => '1', 'b' => '2']]]);
+
+        self::assertSame(['auth', 'etag'], $route->middleware);
+        self::assertSame(['a' => '1', 'b' => '2'], $route->defaults);
     }
 }

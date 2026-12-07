@@ -31,7 +31,8 @@ final class RouteUrlGeneratorTest extends TestCase
             ->route(['GET'], '/feed[/{format}]', 'feed', 'feed', defaults: ['format' => 'rss'])
             ->route(['GET'], '/list[/{page:int}]', 'list', 'list', defaults: ['page' => '1'])
             ->get('/events/{day:regex(\d{4}-\d{2}-\d{2})}', 'events', 'events')
-            ->get('/tags/{tag:regex([a-z]+(?:/[a-z]+)*)}', 'tags', 'tags');
+            ->get('/tags/{tag:regex([a-z]+(?:/[a-z]+)*)}', 'tags', 'tags')
+            ->route(['GET'], '/dashboard/{tab}', 'dashboard', 'dashboard', host: '{tenant}.app.com');
 
         $this->generator = new RouteUrlGenerator($router);
     }
@@ -149,5 +150,12 @@ final class RouteUrlGeneratorTest extends TestCase
 
         $this->expectException(UrlGenerationException::class);
         $this->generator->generate('events', ['day' => '07/12/2026']);
+    }
+
+    #[Test]
+    public function hostParametersStayOutOfTheQuery(): void
+    {
+        self::assertSame('/dashboard/billing?page=2', $this->generator->generate('dashboard', ['tenant' => 'acme', 'tab' => 'billing', 'page' => 2]));
+        self::assertSame('https://acme.app.com/dashboard/billing', $this->generator->withBase('https://acme.app.com/')->generate('dashboard', ['tenant' => 'acme', 'tab' => 'billing']));
     }
 }

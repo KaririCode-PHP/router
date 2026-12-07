@@ -7,6 +7,7 @@ namespace KaririCode\Router\Matcher;
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Core\MatchResult;
 use KaririCode\Router\Core\RouteEntry;
+use KaririCode\Router\ValueObject\MatchContext;
 
 /**
  * The default strategy of RouteRegistry: StaticMatcher first, RegexMatcher
@@ -15,8 +16,10 @@ use KaririCode\Router\Core\RouteEntry;
  *
  * Preconditions: a static route beats a pattern that also matches its path,
  * whatever the registration order: /users/new wins over /users/{id}.
- * allowedMethods() joins both tiers, because a path can be static for one
- * method and match a pattern for another.
+ * Host and scheme bindings filter within each tier and never reorder the
+ * tiers: a static unbound route still beats a pattern bound to the host
+ * (ADR-005). allowedMethods() joins both tiers, because a path can be
+ * static for one method and match a pattern for another.
  *
  * Thread-safety: written during boot, read afterwards.
  *
@@ -43,9 +46,9 @@ final readonly class CompositeRouteMatcher implements RouteMatcher
     ) {}
 
     #[\Override]
-    public function match(string $method, string $uri): ?MatchResult
+    public function match(string $method, string $uri, MatchContext $context = new MatchContext()): ?MatchResult
     {
-        return $this->staticMatcher->match($method, $uri) ?? $this->regexMatcher->match($method, $uri);
+        return $this->staticMatcher->match($method, $uri, $context) ?? $this->regexMatcher->match($method, $uri, $context);
     }
 
     #[\Override]
@@ -56,11 +59,11 @@ final readonly class CompositeRouteMatcher implements RouteMatcher
     }
 
     #[\Override]
-    public function allowedMethods(string $uri): array
+    public function allowedMethods(string $uri, MatchContext $context = new MatchContext()): array
     {
         return array_values(array_unique([
-            ...$this->staticMatcher->allowedMethods($uri),
-            ...$this->regexMatcher->allowedMethods($uri),
+            ...$this->staticMatcher->allowedMethods($uri, $context),
+            ...$this->regexMatcher->allowedMethods($uri, $context),
         ]));
     }
 }
