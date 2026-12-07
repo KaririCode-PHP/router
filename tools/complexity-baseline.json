@@ -3,6 +3,7 @@
         "RouteEntry::__construct": "RouteEntry is the route value object: methods, pattern and handler plus six optional fields, each independent and set by named argument. A Parameter Object would only wrap RouteEntry itself (Spec V4.3.3 §13; QD §3).",
         "Route::__construct": "The #[Route] attribute mirrors RouteEntry's optional fields; PHP passes attribute arguments only through the constructor, by name.",
         "RouteRegistry::route": "Named-argument builder over RouteEntry's fields; addRoute(new RouteEntry(...)) is the Parameter Object form of the same call.",
-        "RouteGroup::map": "The group form of RouteRegistry::route(), with the same fields, so a group can set defaults and metadata too."
+        "RouteGroup::map": "The group form of RouteRegistry::route(), with the same fields, so a group can set defaults and metadata too.",
+        "MatchResult::__construct": "The result a dispatcher reads: the route, its parameters and middleware, plus the two outcomes of ADR-006 (redirect location, fallback flag), each optional and passed by name. The parameters arrive as an array that the constructor wraps in RouteParameters, so the exemption for an all-promoted readonly constructor does not apply."
     }
 }

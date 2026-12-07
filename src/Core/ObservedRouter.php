@@ -17,7 +17,9 @@ use KaririCode\Router\ValueObject\MatchContext;
  * for it.
  *
  * Preconditions: wrap the router after its routes are registered, or
- * register through either object: addRoute() is forwarded.
+ * register through either object: addRoute() is forwarded. A fallback
+ * result is returned and reported as a miss with RouteNotFoundException,
+ * since no route had the path (ADR-006); a redirect result is a match.
  *
  * Thread-safety: keeps no state of its own.
  *
@@ -30,8 +32,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  *     $router->match('GET', '/health');
  *     $statistics->averageDurationNs();
  *
- * References: ARFA 1.3 P5 (continuous observability); ADR-009; GoF
- * Decorator.
+ * References: ARFA 1.3 P5 (continuous observability); ADR-006; ADR-009;
+ * GoF Decorator.
  *
  * @see https://www.php.net/manual/en/function.hrtime.php
  */
@@ -53,6 +55,12 @@ final readonly class ObservedRouter implements Router
             $this->observer->routeMissed($method, $failure, self::since($started));
 
             throw $failure;
+        }
+
+        if ($result->isFallback) {
+            $this->observer->routeMissed($method, RouteNotFoundException::forRequest(), self::since($started));
+
+            return $result;
         }
 
         $this->observer->routeMatched($result, self::since($started));

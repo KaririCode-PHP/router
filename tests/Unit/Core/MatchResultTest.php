@@ -35,4 +35,22 @@ final class MatchResultTest extends TestCase
         self::assertSame([], $result->middleware);
         self::assertNull($result->routeName());
     }
+
+    #[Test]
+    public function aPlainMatchIsNeitherARedirectNorAFallback(): void
+    {
+        $result = new MatchResult(new RouteEntry(['GET'], '/x', 'h'));
+
+        self::assertNull($result->redirectTo);
+        self::assertFalse($result->isFallback);
+    }
+
+    #[Test]
+    public function itCarriesARedirectOrTheFallbackFlag(): void
+    {
+        $route = new RouteEntry(['GET'], '/users', 'h');
+
+        self::assertSame('/users', (new MatchResult($route, redirectTo: '/users'))->redirectTo);
+        self::assertTrue((new MatchResult($route, isFallback: true))->isFallback);
+    }
 }

@@ -28,7 +28,7 @@ namespace KaririCode\Router\Enum;
  *     RouteParameterType::tryFromString('date');            // null: RoutePattern rejects it
  *
  * References: SPEC-001 §3 (pattern syntax); RFC 3986 §3.3 (path segments);
- * RFC 9562 §4 (UUID format); ADR-004 (custom constraints, proposed).
+ * RFC 9562 §4 (UUID format); ADR-004 (expressions with regex(...)).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.3
  */

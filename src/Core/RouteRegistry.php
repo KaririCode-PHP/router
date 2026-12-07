@@ -7,6 +7,7 @@ namespace KaririCode\Router\Core;
 use Closure;
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Contract\Router;
+use KaririCode\Router\Enum\TrailingSlashPolicy;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouteNotFoundException;
@@ -28,7 +29,13 @@ use KaririCode\Router\ValueObject\MatchContext;
  * route unreachable or one name ambiguous. Routes that differ only by host
  * or scheme coexist; the request's MatchContext picks one (ADR-005). The
  * fluent get() registers HEAD with GET (RFC 9110 §9.3.2). match() adds a
- * missing leading "/" and matches the path as given, without decoding.
+ * missing leading "/" and matches the path as given, without decoding,
+ * then applies the TrailingSlashPolicy: Normalize drops trailing slashes
+ * first (and addRoute() rejects a pattern ending with "/"), Redirect tries
+ * the other spelling after a miss. A miss returns the fallback, when one
+ * is set, instead of throwing RouteNotFoundException; a 405 always throws
+ * (ADR-006). The policy and the fallback are not part of a cached route
+ * table: set them on every boot.
  *
  * Thread-safety: register during boot, then only match; the registry is
  * not synchronised.
@@ -52,8 +59,11 @@ use KaririCode\Router\ValueObject\MatchContext;
  *     $router->namedRoute('admin.stats')?->pattern;                // '/admin/stats'
  *     $router->match('GET', '/dashboard', new MatchContext('acme.app.com', 'https'))->parameters->get('tenant'); // 'acme'
  *
- * References: ADR-001, ADR-002, ADR-005; SPEC-001 §2; RFC 9110 §9.3.2
- * (HEAD).
+ *     $router->fallback([ErrorController::class, 'notFound']);
+ *     $router->match('GET', '/missing')->isFallback; // true
+ *
+ * References: ADR-001, ADR-002, ADR-005, ADR-006; SPEC-001 §2; RFC 9110
+ * §9.3.2 (HEAD).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.3.2
  */
@@ -68,8 +78,12 @@ final class RouteRegistry implements Router
     /** @var array<string, true> "METHOD pattern host scheme" of every registered route, the host lowercase */
     private array $claimed = [];
 
+    /** What match() returns when no route has the path; null to throw RouteNotFoundException. */
+    private ?RouteEntry $fallback = null;
+
     public function __construct(
         private readonly RouteMatcher $matcher = new CompositeRouteMatcher(),
+        private readonly TrailingSlashPolicy $trailingSlash = TrailingSlashPolicy::Strict,
     ) {}
 
     /**
@@ -182,25 +196,29 @@ final class RouteRegistry implements Router
     }
 
     /**
-     * @throws RouteCompilationException when the pattern does not start with "/", or the route or its name is taken
+     * Sets what match() returns, flagged isFallback, when no route has the
+     * path: a 404 page or an API error, without a try/catch around match().
+     * The fallback answers every method and is not a registered route, so
+     * routes() and allowedMethods() never show it; a later call replaces it.
+     *
+     * @param string|array{0: string, 1: string}|Closure $handler
+     * @param list<string>                               $middleware
+     */
+    public function fallback(string|array|Closure $handler, array $middleware = []): self
+    {
+        $this->fallback = new RouteEntry(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], '/', $handler, middleware: $middleware);
+
+        return $this;
+    }
+
+    /**
+     * @throws RouteCompilationException when the pattern does not start with "/" or, under Normalize, ends with it,
+     *                                   or the route or its name is taken
      */
     #[\Override]
     public function addRoute(RouteEntry $route): void
     {
-        if (!str_starts_with($route->pattern, '/')) {
-            throw RouteCompilationException::invalidPattern($route->pattern, 'a registered pattern starts with "/"');
-        }
-
-        foreach ($route->methods as $method) {
-            if (isset($this->claimed[self::claim($method, $route)])) {
-                throw RouteCompilationException::duplicateRoute($method, $route->pattern);
-            }
-        }
-
-        if ($route->name !== null && isset($this->named[$route->name])) {
-            throw RouteCompilationException::duplicateRouteName($route->name);
-        }
-
+        $this->admit($route);
         $this->matcher->add($route);
         $this->routes[] = $route;
 
@@ -216,7 +234,7 @@ final class RouteRegistry implements Router
     #[\Override]
     public function match(string $method, string $uri, MatchContext $context = new MatchContext()): MatchResult
     {
-        $path = '/' . ltrim($uri, '/');
+        $path = $this->pathOf($uri);
         $result = $this->matcher->match($method, $path, $context);
 
         if ($result !== null) {
@@ -225,7 +243,13 @@ final class RouteRegistry implements Router
 
         $allowed = $this->matcher->allowedMethods($path, $context);
 
-        throw $allowed === [] ? RouteNotFoundException::forRequest() : MethodNotAllowedException::allowing($allowed);
+        if ($allowed !== []) {
+            throw MethodNotAllowedException::allowing($allowed);
+        }
+
+        return $this->redirect($method, $path, $context)
+            ?? $this->fallbackResult()
+            ?? throw RouteNotFoundException::forRequest();
     }
 
     #[\Override]
@@ -238,6 +262,58 @@ final class RouteRegistry implements Router
     public function namedRoute(string $name): ?RouteEntry
     {
         return $this->named[$name] ?? null;
+    }
+
+    /**
+     * @throws RouteCompilationException when the route breaks a rule of the registry
+     */
+    private function admit(RouteEntry $route): void
+    {
+        $rule = match (true) {
+            !str_starts_with($route->pattern, '/') => 'a registered pattern starts with "/"',
+            $this->trailingSlash === TrailingSlashPolicy::Normalize && $route->pattern !== '/' && str_ends_with($route->pattern, '/') => 'a pattern does not end with "/" when the registry normalizes trailing slashes',
+            default => null,
+        };
+
+        if ($rule !== null) {
+            throw RouteCompilationException::invalidPattern($route->pattern, $rule);
+        }
+
+        foreach ($route->methods as $method) {
+            if (isset($this->claimed[self::claim($method, $route)])) {
+                throw RouteCompilationException::duplicateRoute($method, $route->pattern);
+            }
+        }
+
+        if ($route->name !== null && isset($this->named[$route->name])) {
+            throw RouteCompilationException::duplicateRouteName($route->name);
+        }
+    }
+
+    /** The path to match: a leading "/" added and, under Normalize, trailing slashes dropped (the root stays "/"). */
+    private function pathOf(string $uri): string
+    {
+        $path = '/' . ltrim($uri, '/');
+
+        return $this->trailingSlash === TrailingSlashPolicy::Normalize && $path !== '/' ? rtrim($path, '/') : $path;
+    }
+
+    /** Under Redirect, the route the other trailing-slash spelling of $path matches, with that spelling to redirect to. */
+    private function redirect(string $method, string $path, MatchContext $context): ?MatchResult
+    {
+        if ($this->trailingSlash !== TrailingSlashPolicy::Redirect || $path === '/') {
+            return null;
+        }
+
+        $target = str_ends_with($path, '/') ? rtrim($path, '/') : $path . '/';
+        $result = $this->matcher->match($method, $target, $context);
+
+        return $result === null ? null : new MatchResult($result->route, $result->parameters->all(), $result->middleware, redirectTo: $target);
+    }
+
+    private function fallbackResult(): ?MatchResult
+    {
+        return $this->fallback === null ? null : new MatchResult($this->fallback, [], $this->fallback->middleware, isFallback: true);
     }
 
     /** The key that makes a method, pattern, host and scheme one route: hosts compare without case (RFC 4343). */

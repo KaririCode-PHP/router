@@ -85,4 +85,20 @@ final class ObservedRouterTest extends TestCase
         $this->expectException(RouteNotFoundException::class);
         $router->match('GET', '/dashboard');
     }
+
+    #[Test]
+    public function aFallbackIsReturnedAndReportedAsAMiss(): void
+    {
+        $observer = new RecordingObserver();
+        $router = new ObservedRouter((new RouteRegistry())->fallback('NotFound'), $observer);
+
+        $result = $router->match('GET', '/nope');
+
+        self::assertTrue($result->isFallback);
+        self::assertSame([], $observer->matched);
+        self::assertSame('GET', $observer->missed[0][0]);
+        self::assertInstanceOf(RouteNotFoundException::class, $observer->missed[0][1]);
+        self::assertGreaterThanOrEqual(0, $observer->missed[0][2]);
+        self::assertLessThan(10_000_000_000, $observer->missed[0][2]);
+    }
 }

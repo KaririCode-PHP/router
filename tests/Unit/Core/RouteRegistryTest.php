@@ -7,6 +7,7 @@ namespace KaririCode\Router\Tests\Unit\Core;
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Core\RouteGroup;
 use KaririCode\Router\Core\RouteRegistry;
+use KaririCode\Router\Enum\TrailingSlashPolicy;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouteNotFoundException;
@@ -296,5 +297,139 @@ final class RouteRegistryTest extends TestCase
         $router = (new RouteRegistry())->route(['POST'], '/admin', 'admin', host: 'admin.test');
         $this->expectException(RouteNotFoundException::class);
         $router->match('GET', '/admin', new MatchContext('www.test'));
+    }
+
+    #[Test]
+    public function strictKeepsTheTwoSpellingsApart(): void
+    {
+        $router = (new RouteRegistry())->get('/users', 'users');
+
+        self::assertNull($router->match('GET', '/users')->redirectTo);
+
+        $this->expectException(RouteNotFoundException::class);
+        $router->match('GET', '/users/');
+    }
+
+    #[Test]
+    public function normalizeDropsTrailingSlashesAndKeepsTheRoot(): void
+    {
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Normalize))
+            ->get('/', 'home')
+            ->get('/users', 'users')
+            ->get('/items/{id}', 'item');
+
+        self::assertSame('users', $router->match('GET', '/users/')->handler());
+        self::assertSame('users', $router->match('GET', 'users//')->handler());
+        self::assertSame(['id' => '7'], $router->match('GET', '/items/7/')->parameters->all());
+        self::assertSame('home', $router->match('GET', '/')->handler());
+        self::assertSame('home', $router->match('GET', '//')->handler());
+        self::assertSame('home', $router->match('GET', '')->handler());
+        self::assertNull($router->match('GET', '/users/')->redirectTo);
+    }
+
+    #[Test]
+    public function normalizeRejectsAPatternEndingWithASlash(): void
+    {
+        $router = new RouteRegistry(trailingSlash: TrailingSlashPolicy::Normalize);
+        $router->get('/', 'home');
+        (new RouteRegistry())->get('/users/', 'strict accepts it');
+
+        try {
+            $router->get('/users/', 'users');
+            self::fail('RouteCompilationException expected');
+        } catch (RouteCompilationException $e) {
+            self::assertSame(RouterCode::InvalidPattern, $e->errorCode);
+            self::assertSame('[RO_5000] Route pattern "/users/" is invalid: a pattern does not end with "/" when the registry normalizes trailing slashes.', $e->getMessage());
+        }
+
+        self::assertCount(1, $router->routes());
+    }
+
+    #[Test]
+    public function redirectReturnsTheRouteOfTheOtherSpelling(): void
+    {
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
+            ->get('/users', 'users', middleware: ['auth'])
+            ->get('/docs/', 'docs')
+            ->get('/items/{id}', 'item');
+
+        $users = $router->match('GET', '/users/');
+        self::assertSame('/users', $users->redirectTo);
+        self::assertSame('users', $users->handler());
+        self::assertSame(['auth'], $users->middleware);
+        self::assertFalse($users->isFallback);
+        self::assertSame('/users', $router->match('GET', '/users//')->redirectTo);
+        self::assertSame('/docs/', $router->match('GET', '/docs')->redirectTo);
+        self::assertSame(['id' => '7'], $router->match('GET', '/items/7/')->parameters->all());
+        self::assertSame('/items/7', $router->match('GET', '/items/7/')->redirectTo);
+        self::assertNull($router->match('GET', '/users')->redirectTo, 'an exact match is no redirect');
+    }
+
+    #[Test]
+    public function aRedirectNeedsTheSameMethodAndContext(): void
+    {
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
+            ->get('/users', 'users')
+            ->route(['GET'], '/admin', 'admin', host: 'admin.test');
+
+        self::assertSame('/admin', $router->match('GET', '/admin/', new MatchContext('admin.test'))->redirectTo);
+
+        foreach ([['POST', '/users/', new MatchContext()], ['GET', '/admin/', new MatchContext()], ['GET', '/', new MatchContext()]] as [$method, $path, $context]) {
+            try {
+                $router->match($method, $path, $context);
+                self::fail('RouteNotFoundException expected for ' . $method . ' ' . $path);
+            } catch (RouteNotFoundException) {
+            }
+        }
+    }
+
+    #[Test]
+    public function aMethodNotAllowedComesBeforeARedirect(): void
+    {
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
+            ->get('/users', 'users')
+            ->post('/users/', 'store');
+
+        $this->expectException(MethodNotAllowedException::class);
+        $router->match('GET', '/users/');
+    }
+
+    #[Test]
+    public function aMissReturnsTheFallbackInsteadOfThrowing(): void
+    {
+        $router = (new RouteRegistry())
+            ->get('/users', 'users')
+            ->fallback(['ErrorController', 'notFound'], ['log']);
+
+        $result = $router->match('GET', '/missing');
+        self::assertTrue($result->isFallback);
+        self::assertNull($result->redirectTo);
+        self::assertSame(['ErrorController', 'notFound'], $result->handler());
+        self::assertSame(['log'], $result->middleware);
+        self::assertSame([], $result->parameters->all());
+        self::assertSame('/', $result->route->pattern);
+        self::assertSame(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], $result->route->methods, 'listed for inspection');
+        self::assertTrue($router->match('UNARY', '/svc/Missing')->isFallback, 'any method of any protocol');
+        self::assertTrue($router->match('GET', '/users/')->isFallback);
+        self::assertFalse($router->match('GET', '/users')->isFallback);
+        self::assertCount(1, $router->routes(), 'the fallback is not a registered route');
+
+        $router->fallback('Other');
+        self::assertSame('Other', $router->match('GET', '/missing')->handler(), 'a later call replaces it');
+        self::assertSame([], $router->match('GET', '/missing')->middleware);
+
+        $this->expectException(MethodNotAllowedException::class);
+        $router->match('DELETE', '/users');
+    }
+
+    #[Test]
+    public function aRedirectComesBeforeTheFallback(): void
+    {
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
+            ->get('/users', 'users')
+            ->fallback('NotFound');
+
+        self::assertSame('/users', $router->match('GET', '/users/')->redirectTo);
+        self::assertTrue($router->match('GET', '/nowhere/')->isFallback);
     }
 }
