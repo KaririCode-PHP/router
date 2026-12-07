@@ -26,7 +26,12 @@ final class RouteUrlGeneratorTest extends TestCase
             ->get('/posts/{year:int}/{slug:slug}', 'post', 'posts.show')
             ->get('/files/{path:any}', 'file', 'files.show')
             ->get('/people/{name}', 'person', 'people.show')
-            ->route(['GET'], '/reports/{format}', 'report', 'reports', defaults: ['format' => 'pdf']);
+            ->route(['GET'], '/reports/{format}', 'report', 'reports', defaults: ['format' => 'pdf'])
+            ->get('/archive[/{year:int}[/{month:int}]]', 'archive', 'archive')
+            ->route(['GET'], '/feed[/{format}]', 'feed', 'feed', defaults: ['format' => 'rss'])
+            ->route(['GET'], '/list[/{page:int}]', 'list', 'list', defaults: ['page' => '1'])
+            ->get('/events/{day:regex(\d{4}-\d{2}-\d{2})}', 'events', 'events')
+            ->get('/tags/{tag:regex([a-z]+(?:/[a-z]+)*)}', 'tags', 'tags');
 
         $this->generator = new RouteUrlGenerator($router);
     }
@@ -103,5 +108,46 @@ final class RouteUrlGeneratorTest extends TestCase
 
         $this->expectException(UrlGenerationException::class);
         $this->generator->generate('people.show', ['name' => 'a/b']);
+    }
+
+    #[Test]
+    public function optionalPartsAreWrittenDownToTheDeepestGivenParameter(): void
+    {
+        self::assertSame('/archive', $this->generator->generate('archive'));
+        self::assertSame('/archive/2026', $this->generator->generate('archive', ['year' => 2026]));
+        self::assertSame('/archive/2026/3', $this->generator->generate('archive', ['year' => 2026, 'month' => 3]));
+        self::assertSame('/archive?page=2', $this->generator->generate('archive', ['page' => 2]));
+    }
+
+    #[Test]
+    public function aNestedPartNeedsThePartsAroundIt(): void
+    {
+        try {
+            $this->generator->generate('archive', ['month' => 3]);
+            self::fail('UrlGenerationException expected');
+        } catch (UrlGenerationException $e) {
+            self::assertSame(RouterCode::MissingParameter, $e->errorCode);
+            self::assertStringContainsString('"year"', $e->getMessage());
+        }
+    }
+
+    #[Test]
+    public function anOptionalPartAtItsDefaultIsLeftOut(): void
+    {
+        self::assertSame('/feed', $this->generator->generate('feed'));
+        self::assertSame('/feed', $this->generator->generate('feed', ['format' => 'rss']));
+        self::assertSame('/feed/atom', $this->generator->generate('feed', ['format' => 'atom']));
+        self::assertSame('/list', $this->generator->generate('list', ['page' => 1]));
+        self::assertSame('/list/2', $this->generator->generate('list', ['page' => 2]));
+    }
+
+    #[Test]
+    public function anExpressionChecksTheValueAndKeepsItsSlashes(): void
+    {
+        self::assertSame('/events/2026-12-07', $this->generator->generate('events', ['day' => '2026-12-07']));
+        self::assertSame('/tags/php/routing', $this->generator->generate('tags', ['tag' => 'php/routing']));
+
+        $this->expectException(UrlGenerationException::class);
+        $this->generator->generate('events', ['day' => '07/12/2026']);
     }
 }

@@ -171,4 +171,45 @@ final class RouteEntryTest extends TestCase
 
         self::assertSame($route, $route->withNamePrefix('admin.'));
     }
+
+    #[Test]
+    public function whereConstrainsAParameterInACopy(): void
+    {
+        $route = new RouteEntry(['GET'], '/u/{name}', 'h', 'users.show', defaults: ['x' => '1']);
+        $constrained = $route->where('name', '[a-z]{2,8}');
+
+        self::assertNotSame($route, $constrained);
+        self::assertSame('/u/{name}', $route->pattern);
+        self::assertSame('/u/{name:regex([a-z]{2,8})}', $constrained->pattern);
+        self::assertSame(['x' => '1', 'name' => 'ana'], $constrained->matchUri('/u/ana'));
+        self::assertNull($constrained->matchUri('/u/ANA'));
+        self::assertSame(['users.show', ['x' => '1']], [$constrained->name, $constrained->defaults]);
+    }
+
+    #[Test]
+    public function whereChecksTheExpressionAndTheName(): void
+    {
+        $route = new RouteEntry(['GET'], '/u/{name}', 'h');
+
+        try {
+            $route->where('name', '(a)');
+            self::fail('RouteCompilationException expected');
+        } catch (RouteCompilationException $e) {
+            self::assertSame(RouterCode::InvalidConstraint, $e->errorCode);
+        }
+
+        $this->expectException(RouteCompilationException::class);
+        $route->where('id', '\d+');
+    }
+
+    #[Test]
+    public function aDefaultFillsAnOptionalParameterTheUriLeavesOut(): void
+    {
+        $route = new RouteEntry(['GET'], '/users[/{format}]', 'h', defaults: ['format' => 'json']);
+
+        self::assertSame(['format' => 'json'], $route->matchUri('/users'));
+        self::assertSame(['format' => 'xml'], $route->matchUri('/users/xml'));
+        self::assertSame(['format' => 'json'], $route->parametersFrom([]));
+        self::assertSame(['format' => 'csv'], $route->parametersFrom(['csv']));
+    }
 }

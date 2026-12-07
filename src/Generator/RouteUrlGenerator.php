@@ -7,7 +7,6 @@ namespace KaririCode\Router\Generator;
 use KaririCode\Router\Contract\UrlGenerator;
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Core\RouteRegistry;
-use KaririCode\Router\Enum\RouteParameterType;
 use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Exception\UrlGenerationException;
 
@@ -16,11 +15,14 @@ use KaririCode\Router\Exception\UrlGenerationException;
  * links and redirects follow the route definitions.
  *
  * Each placeholder takes its value from $parameters, else from the route's
- * defaults; the value must fit the placeholder's type and is
- * percent-encoded. An {x:any} value keeps its "/" separators and encodes
- * each segment, so '/docs/2026/report.pdf' stays readable instead of
- * becoming docs%2F2026 (code review BUG-005). Parameters that are not
- * placeholders join the query string, then $query, encoded per RFC 3986.
+ * defaults; the value must fit the placeholder's type or expression and is
+ * percent-encoded segment by segment, so an {x:any} value keeps its "/"
+ * separators and '/docs/2026/report.pdf' stays readable instead of becoming
+ * docs%2F2026 (code review BUG-005). An optional part is written when one
+ * of its parameters, or of a part nested in it, is given with a value other
+ * than its default; the parts around it are written too, and a parameter
+ * they need comes from $parameters or the defaults. Parameters the route
+ * does not name join the query string, then $query, encoded per RFC 3986.
  *
  * Preconditions: the route is registered under that name. withBase()
  * prepends a scheme and host, or a base path, without its trailing "/".
@@ -34,17 +36,17 @@ use KaririCode\Router\Exception\UrlGenerationException;
  *     $generator = new RouteUrlGenerator($router);
  *     $generator->generate('users.show', ['id' => 42]);                  // '/users/42'
  *     $generator->generate('files.show', ['path' => 'a b/c.txt']);       // '/files/a%20b/c.txt'
+ *     $generator->generate('archive', ['year' => 2026]);                 // '/archive/2026' for /archive[/{year}[/{month}]]
  *     $generator->withBase('https://api.example.com')->generate('users.index', [], ['page' => '2']);
  *     // 'https://api.example.com/users?page=2'
  *
- * References: RFC 3986 §2.1, §3.3 and §5.3; SPEC-001 §6.
+ * References: RFC 3986 §2.1, §3.3 and §5.3; SPEC-001 §6; ADR-004
+ * (optional parts).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-2.1
  */
 final readonly class RouteUrlGenerator implements UrlGenerator
 {
-    private const string PLACEHOLDER = '/\{(\w+)(?::\w+)?\}/';
-
     public function __construct(
         private RouteRegistry $registry,
         private string $baseUri = '',
@@ -60,30 +62,54 @@ final readonly class RouteUrlGenerator implements UrlGenerator
     public function generate(string $routeName, array $parameters = [], array $query = []): string
     {
         $route = $this->registry->namedRoute($routeName) ?? throw RouteNotFoundException::named($routeName);
-        $path = (string) preg_replace_callback(
-            self::PLACEHOLDER,
-            static fn(array $match): string => self::segment($route, $routeName, $match[1], $parameters),
-            $route->pattern,
-        );
-        $queryString = http_build_query([...array_diff_key($parameters, $route->compiledPattern->parameterTypes), ...$query], '', '&', PHP_QUERY_RFC3986);
+        $levels = array_slice($route->compiledPattern->levels, 0, self::levelsToWrite($route, $parameters));
+
+        $path = '';
+        foreach ($levels as $tokens) {
+            foreach ($tokens as [$kind, $text]) {
+                $path .= $kind === 'literal' ? $text : self::segment($route, $routeName, $text, $parameters);
+            }
+        }
+
+        $extra = array_diff_key($parameters, array_flip($route->compiledPattern->parameterNames));
+        $queryString = http_build_query([...$extra, ...$query], '', '&', PHP_QUERY_RFC3986);
 
         return $this->baseUri . $path . ($queryString === '' ? '' : '?' . $queryString);
     }
 
     /**
-     * @param array<string, string|int> $parameters
+     * How many levels of the pattern to write: the required one, plus every optional part down to the deepest
+     * that holds a parameter given with a value other than its default.
+     *
+     * @param array<string, int|string> $parameters
+     */
+    private static function levelsToWrite(RouteEntry $route, array $parameters): int
+    {
+        $write = 1;
+
+        foreach ($route->compiledPattern->levels as $depth => $tokens) {
+            foreach ($tokens as [$kind, $text]) {
+                $given = $kind === 'parameter' && array_key_exists($text, $parameters)
+                    && (string) $parameters[$text] !== ($route->defaults[$text] ?? '');
+                $write = $given ? max($write, $depth + 1) : $write;
+            }
+        }
+
+        return $write;
+    }
+
+    /**
+     * @param array<string, int|string> $parameters
      */
     private static function segment(RouteEntry $route, string $routeName, string $name, array $parameters): string
     {
         $value = (string) ($parameters[$name] ?? $route->defaults[$name] ?? throw UrlGenerationException::missingParameter($routeName, $name));
-        $type = $route->compiledPattern->parameterTypes[$name] ?? RouteParameterType::String;
+        $pattern = $route->compiledPattern->parameterPatterns[$name];
 
-        if (preg_match('#\A(?:' . $type->pattern() . ')\z#u', $value) !== 1) {
+        if (preg_match('#\A(?:' . $pattern . ')\z#u', $value) !== 1) {
             throw UrlGenerationException::constraintViolation($routeName, $name);
         }
 
-        return $type === RouteParameterType::Any
-            ? implode('/', array_map(rawurlencode(...), explode('/', $value)))
-            : rawurlencode($value);
+        return implode('/', array_map(rawurlencode(...), explode('/', $value)));
     }
 }

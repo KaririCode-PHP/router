@@ -31,6 +31,16 @@ final class RoutePatternTest extends TestCase
     }
 
     #[Test]
+    public function anEmptyPatternStaysStatic(): void
+    {
+        $pattern = new RoutePattern('');
+
+        self::assertTrue($pattern->isStatic);
+        self::assertSame([[]], $pattern->levels);
+        self::assertSame('#\A\z#u', $pattern->regex);
+    }
+
+    #[Test]
     public function placeholdersCompileToNamedAndPositionalGroups(): void
     {
         $pattern = new RoutePattern('/posts/{year:int}/{slug:slug}');
@@ -99,6 +109,112 @@ final class RoutePatternTest extends TestCase
     }
 
     #[Test]
+    public function anOptionalPartMatchesWithAndWithoutIt(): void
+    {
+        $pattern = new RoutePattern('/articles/{id:int}[/{slug:slug}]');
+
+        self::assertFalse($pattern->isStatic);
+        self::assertSame(['id', 'slug'], $pattern->parameterNames);
+        self::assertSame(['slug'], $pattern->optionalParameters);
+        self::assertSame('#\A/articles/(?P<id>[0-9]+)(?:/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*))?\z#u', $pattern->regex);
+        self::assertSame('/articles/([0-9]+)(?:/([a-z0-9]+(?:-[a-z0-9]+)*))?', $pattern->fragment);
+        self::assertSame(['id' => '42', 'slug' => 'hello'], $pattern->matchAgainst('/articles/42/hello'));
+        self::assertSame(['id' => '42'], $pattern->matchAgainst('/articles/42'));
+        self::assertNull($pattern->matchAgainst('/articles/42/'));
+        self::assertNull($pattern->matchAgainst('/articles'));
+    }
+
+    #[Test]
+    public function optionalPartsNest(): void
+    {
+        $pattern = new RoutePattern('/archive[/{year:int}[/{month:int}]]');
+
+        self::assertSame(['year', 'month'], $pattern->optionalParameters);
+        self::assertSame(
+            [[['literal', '/archive']], [['literal', '/'], ['parameter', 'year']], [['literal', '/'], ['parameter', 'month']]],
+            $pattern->levels,
+        );
+        self::assertSame([], $pattern->matchAgainst('/archive'));
+        self::assertSame(['year' => '2026'], $pattern->matchAgainst('/archive/2026'));
+        self::assertSame(['year' => '2026', 'month' => '03'], $pattern->matchAgainst('/archive/2026/03'));
+        self::assertNull($pattern->matchAgainst('/archive//03'));
+        self::assertNull((new RoutePattern('/a[/b[/c]]'))->matchAgainst('/a/c'), 'a nested part needs the part around it');
+    }
+
+    #[Test]
+    public function anOptionalLiteralMakesThePatternDynamic(): void
+    {
+        $pattern = new RoutePattern('/docs[/index.html]');
+
+        self::assertFalse($pattern->isStatic);
+        self::assertSame([], $pattern->parameterNames);
+        self::assertSame([], $pattern->matchAgainst('/docs'));
+        self::assertSame([], $pattern->matchAgainst('/docs/index.html'));
+        self::assertNull($pattern->matchAgainst('/docs/indexXhtml'));
+    }
+
+    #[Test]
+    public function anExpressionConstrainsItsParameter(): void
+    {
+        $pattern = new RoutePattern('/events/{day:regex(\d{4}-\d{2}-\d{2})}/{hash:regex([0-9a-f]{8})}');
+
+        self::assertSame([], $pattern->parameterTypes);
+        self::assertSame(['day' => '\d{4}-\d{2}-\d{2}', 'hash' => '[0-9a-f]{8}'], $pattern->parameterPatterns);
+        self::assertSame(['day' => '2026-12-07', 'hash' => 'deadbeef'], $pattern->matchAgainst('/events/2026-12-07/deadbeef'));
+        self::assertNull($pattern->matchAgainst('/events/2026-1-07/deadbeef'));
+        self::assertNull($pattern->matchAgainst('/events/2026-12-07/DEADBEEF'));
+    }
+
+    #[Test]
+    public function anExpressionKeepsEscapedBracesAndItsOwnBrackets(): void
+    {
+        $pattern = new RoutePattern('/t/{tag:regex(\{[a-z]+\})}[/{page:int}]');
+
+        self::assertSame(['tag' => '{abc}'], $pattern->matchAgainst('/t/{abc}'));
+        self::assertSame(['tag' => '{abc}', 'page' => '2'], $pattern->matchAgainst('/t/{abc}/2'));
+        self::assertSame(['page' => RouteParameterType::Int], $pattern->parameterTypes);
+    }
+
+    #[Test]
+    public function aBrokenExpressionLeavesNoPhpErrorBehind(): void
+    {
+        error_clear_last();
+
+        try {
+            new RoutePattern('/x/{id:regex([)}');
+            self::fail('RouteCompilationException expected');
+        } catch (RouteCompilationException $e) {
+            self::assertSame(RouterCode::InvalidConstraint, $e->errorCode);
+        }
+
+        self::assertNull(error_get_last());
+    }
+
+    #[Test]
+    public function withConstraintRewritesThePlaceholder(): void
+    {
+        $pattern = new RoutePattern('/u/{name}/{id:int}');
+
+        self::assertSame('/u/{name:regex([a-z]{2,8})}/{id:int}', $pattern->withConstraint('name', '[a-z]{2,8}'));
+        self::assertSame('/u/{name}/{id:regex(\d{1,3})}', $pattern->withConstraint('id', '\d{1,3}'));
+
+        $this->expectException(RouteCompilationException::class);
+        $this->expectExceptionMessage('Route pattern "/u/{name}/{id:int}" has no parameter "slug".');
+        $pattern->withConstraint('slug', '[a-z]+');
+    }
+
+    #[Test]
+    public function bindLeavesOutAnOptionalParameterWithoutACapture(): void
+    {
+        $pattern = new RoutePattern('/{a}[/{b}]');
+
+        self::assertSame(['a' => 'x', 'b' => 'y'], $pattern->bind(['x', 'y']));
+        self::assertSame(['a' => 'x'], $pattern->bind(['x']));
+        self::assertSame(['a' => 'x'], $pattern->bind(['x', '']));
+        self::assertSame(['a' => ''], $pattern->bind([]));
+    }
+
+    #[Test]
     public function aPlaceholderNameMayStartWithAnUnderscore(): void
     {
         self::assertSame(['_locale' => 'pt'], (new RoutePattern('/{_locale}'))->matchAgainst('/pt'));
@@ -111,7 +227,21 @@ final class RoutePatternTest extends TestCase
     {
         yield 'unclosed placeholder' => ['/users/{id', RouterCode::InvalidPattern, 'a brace is not part of'];
         yield 'stray closing brace' => ['/users/id}', RouterCode::InvalidPattern, 'a brace is not part of'];
-        yield 'nested braces' => ['/x/{id:\d{3}}', RouterCode::InvalidPattern, 'a brace is not part of'];
+        yield 'raw regex with braces' => ['/x/{id:\d{3}}', RouterCode::UnknownParameterType, 'which is not one of'];
+        yield 'unbalanced brace in an expression' => ['/x/{id:regex(\d{3)}', RouterCode::InvalidPattern, 'a brace is not part of'];
+        yield 'required text after an optional part' => ['/a[/{b}]/c', RouterCode::InvalidPattern, 'optional parts sit at the end and nest'];
+        yield 'optional parts side by side' => ['/a[/{b}][/{c}]', RouterCode::InvalidPattern, 'optional parts sit at the end and nest'];
+        yield 'empty optional part' => ['/a[]', RouterCode::InvalidPattern, 'an optional part holds text or a placeholder'];
+        yield 'optional part opening another at once' => ['/a[[/{b}]]', RouterCode::InvalidPattern, 'an optional part holds text or a placeholder'];
+        yield 'unclosed optional part' => ['/a[/{b}', RouterCode::InvalidPattern, 'every "[" closes with a "]"'];
+        yield 'closing bracket without an opening one' => ['/a]', RouterCode::InvalidPattern, 'a "]" has no "[" to close'];
+        yield 'one closing bracket too many' => ['/a[/{b}]]', RouterCode::InvalidPattern, 'a "]" has no "[" to close'];
+        yield 'empty expression' => ['/x/{d:regex()}', RouterCode::InvalidConstraint, 'the expression is empty'];
+        yield 'capturing group' => ['/x/{d:regex((\d+)-x)}', RouterCode::InvalidConstraint, 'it has a capturing group'];
+        yield 'named group' => ['/x/{d:regex((?P<n>\d+))}', RouterCode::InvalidConstraint, 'it has a capturing group'];
+        yield 'expression PCRE rejects' => ['/x/{d:regex([a-)}', RouterCode::InvalidConstraint, 'PCRE cannot compile it'];
+        yield 'unescaped delimiter' => ['/x/{d:regex(a#b)}', RouterCode::InvalidConstraint, 'PCRE cannot compile it'];
+        yield 'backtracking verb' => ['/x/{d:regex((*MARK:9)a)}', RouterCode::InvalidConstraint, 'backtracking verbs'];
         yield 'name starts with a digit' => ['/x/{1st}', RouterCode::InvalidPattern, 'a placeholder must read'];
         yield 'name with a hyphen' => ['/x/{user-id}', RouterCode::InvalidPattern, 'a placeholder must read'];
         yield 'empty placeholder' => ['/x/{}', RouterCode::InvalidPattern, 'a placeholder must read'];

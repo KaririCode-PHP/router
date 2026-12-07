@@ -12,7 +12,8 @@ use KaririCode\Exception\ErrorCode;
  * the prefix RO, so a log line that starts with `[RO_5011]` names this
  * package and one failure. The layout follows the life of a route:
  *
- *     5000–5009  route definitions: pattern, method, handler, duplicates
+ *     5000–5009  route definitions: pattern, method, handler, duplicates,
+ *                constraints
  *     5010–5019  matching
  *     5020–5029  URL generation
  *     5040–5049  the compiled route table and the stores that keep it
@@ -52,6 +53,8 @@ enum RouterCode: int implements ErrorCode
     case InvalidHandler = 5004;
     case DuplicateRoute = 5005;
     case DuplicateRouteName = 5006;
+    case InvalidConstraint = 5007;
+    case UnknownParameter = 5008;
     case RouteNotFound = 5010;
     case MethodNotAllowed = 5011;
     case MissingParameter = 5020;

@@ -53,7 +53,24 @@ final class RouteCompilationException extends ConfigurationException
     {
         return new self(
             RouterCode::UnknownParameterType,
-            sprintf('Route pattern %s uses %s, which is not one of int, string, slug, uuid or any.', self::quote($pattern), self::quote($type)),
+            sprintf('Route pattern %s uses %s, which is not one of int, string, slug, uuid, any or regex(...).', self::quote($pattern), self::quote($type)),
+        );
+    }
+
+    /** A constraint that cannot be used: a parameter expression, a host pattern or a scheme. */
+    public static function invalidConstraint(string $pattern, string $subject, string $problem): self
+    {
+        return new self(
+            RouterCode::InvalidConstraint,
+            sprintf('Route %s has an invalid constraint for %s: %s.', self::quote($pattern), self::quote($subject), $problem),
+        );
+    }
+
+    public static function unknownParameter(string $pattern, string $parameter): self
+    {
+        return new self(
+            RouterCode::UnknownParameter,
+            sprintf('Route pattern %s has no parameter %s.', self::quote($pattern), self::quote($parameter)),
         );
     }
 

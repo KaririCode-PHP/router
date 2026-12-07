@@ -185,4 +185,23 @@ final class RouteRegistryTest extends TestCase
 
         self::assertSame('HealthCheck', $matcher->match('GET', '/health')?->handler());
     }
+
+    #[Test]
+    public function optionalPartsAndExpressionsMatchThroughTheJoinedExpressions(): void
+    {
+        $router = (new RouteRegistry())
+            ->route(['GET'], '/archive[/{year:int}[/{month:int}]]', 'archive', defaults: ['month' => '1'])
+            ->get('/events/{day:regex(\d{4}-\d{2}-\d{2})}', 'events')
+            ->get('/users/{id:int}[/{tab}]', 'user');
+
+        self::assertSame(['month' => '1'], $router->match('GET', '/archive')->parameters->all());
+        self::assertSame(['month' => '1', 'year' => '2026'], $router->match('GET', '/archive/2026')->parameters->all());
+        self::assertSame(['month' => '3', 'year' => '2026'], $router->match('GET', '/archive/2026/3')->parameters->all());
+        self::assertSame('events', $router->match('GET', '/events/2026-12-07')->handler());
+        self::assertSame(['id' => '7'], $router->match('GET', '/users/7')->parameters->all());
+        self::assertSame(['id' => '7', 'tab' => 'posts'], $router->match('GET', '/users/7/posts')->parameters->all());
+
+        $this->expectException(RouteNotFoundException::class);
+        $router->match('GET', '/events/2026-12-7');
+    }
 }

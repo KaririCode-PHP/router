@@ -138,6 +138,15 @@ final readonly class RouteEntry
     }
 
     /**
+     * A copy whose parameter $parameter must match $expression, written into the pattern as
+     * {parameter:regex(expression)} (ADR-004); the expression is checked like an inline one.
+     */
+    public function where(string $parameter, string $expression): self
+    {
+        return $this->copy(pattern: $this->compiledPattern->withConstraint($parameter, $expression));
+    }
+
+    /**
      * @param list<string>|null $middleware
      */
     private function copy(?string $pattern = null, ?array $middleware = null, ?string $name = null): self

@@ -250,4 +250,21 @@ final class CachedMatcherTest extends TestCase
 
         return $composite;
     }
+
+    #[Test]
+    public function theTableKeepsOptionalPartsAndExpressions(): void
+    {
+        $store = new InMemoryRouteCacheStore();
+        $warm = new CachedMatcher(new CompositeRouteMatcher(), $store);
+        $warm->add(new RouteEntry(['GET'], '/archive[/{year:int}]', 'archive', defaults: ['year' => '2026']));
+        $warm->add(new RouteEntry(['GET'], '/d/{day:regex(\d{2})}', 'day'));
+        $warm->warm();
+
+        $cold = new CachedMatcher(new CompositeRouteMatcher(), $store);
+        self::assertTrue($cold->isCached());
+        self::assertSame(['year' => '2026'], $cold->match('GET', '/archive')?->parameters->all());
+        self::assertSame(['year' => '1999'], $cold->match('GET', '/archive/1999')?->parameters->all());
+        self::assertSame(['day' => '07'], $cold->match('GET', '/d/07')?->parameters->all());
+        self::assertNull($cold->match('GET', '/d/7'));
+    }
 }
