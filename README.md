@@ -1,6 +1,6 @@
 # KaririCode Router
 
-Protocol-agnostic routing for PHP 8.4+. The router resolves a method and a path, both plain strings, to the route that serves them: static paths through a hash map, paths with placeholders through a few combined PCRE expressions per method. Routes come from a fluent API, groups, PHP attributes or route files, and every definition is checked when it is registered. The compiled table can live in an OPcache file or a PSR-16 cache.
+Protocol-agnostic routing for PHP 8.4+. The router resolves a method and a path, both plain strings, to the route that serves them: static paths through a hash map, paths with placeholders through a few combined PCRE expressions per method. Routes can be bound to a host such as `{tenant}.app.com` and to a scheme. Routes come from a fluent API, groups, PHP attributes or route files, and every definition is checked when it is registered. The compiled table can live in an OPcache file or a PSR-16 cache.
 
 Because methods are strings, the same router serves HTTP verbs, gRPC operations (`UNARY`), WebSocket events (`SUBSCRIBE`) or CLI commands (`RUN`). Protocol packages such as kariricode/http provide a `RequestNormalizer` that turns their request into those two strings; the router depends on none of them.
 
@@ -94,6 +94,9 @@ return [
     ['group' => '/admin', 'middleware' => ['auth'], 'name_prefix' => 'admin.', 'routes' => [
         ['GET', '/stats', 'AdminStats', 'stats'],
     ]],
+    ['group' => '', 'host' => '{tenant}.app.com', 'scheme' => 'https', 'routes' => [
+        ['GET', '/dashboard', 'Dashboard', 'dashboard'],
+    ]],
 ];
 ```
 
@@ -114,10 +117,68 @@ foreach ((new ArrayRouteLoader())->loadFile(__DIR__ . '/config/routes.php') as $
 | `{slug:slug}` | lowercase words joined by "-" |
 | `{id:uuid}` | 8-4-4-4-12 hexadecimal, any case |
 | `{path:any}` | the rest of the path, "/" included |
+| `{day:regex(\d{4}-\d{2}-\d{2})}` | your own PCRE expression |
 
-Patterns match the raw path, without percent-decoding. A mistake fails when the route is defined, never on a request: `{id:\d+}`, `{user-id}`, a stray brace, a repeated name, a pattern without a leading "/", a second route for the same method and pattern, or a second route with the same name all throw `RouteCompilationException`.
+Square brackets mark optional parts at the end of a pattern, and they nest:
+
+```php
+use KaririCode\Router\Core\RouteEntry;
+
+$router->get('/articles/{id:int}[/{slug:slug}]', 'Article');      // /articles/42 and /articles/42/hello-world
+$router->get('/archive[/{year:int}[/{month:int}]]', 'Archive');   // /archive, /archive/2026, /archive/2026/12
+$router->route(['GET'], '/feed[/{format}]', 'Feed', defaults: ['format' => 'rss']);
+$router->addRoute((new RouteEntry(['GET'], '/u/{name}', 'Profile'))->where('name', '[a-z][a-z0-9_]{2,30}'));
+```
+
+An optional parameter the path leaves out takes its default. An expression must compile, may not capture (group with `(?:...)`) and may not use backtracking verbs such as `(*MARK)`, which the matcher reserves.
+
+Patterns match the raw path, without percent-decoding. A mistake fails when the route is defined, never on a request: `{id:\d+}`, `{user-id}`, a stray brace, a repeated name, a capturing expression, an optional part in the middle, a pattern without a leading "/", a second route for the same method, pattern, host and scheme, or a second route with the same name all throw `RouteCompilationException`.
 
 A static route beats a pattern that also matches its path, whatever the order: `/users/new` wins over `/users/{id}`. Among patterns of one method, the first registered wins.
+
+## Hosts and schemes
+
+A route bound to a host or a scheme matches only when the request arrived on them. Pass both in a `MatchContext`; a host placeholder joins the parameters.
+
+```php
+use KaririCode\Router\ValueObject\MatchContext;
+
+$router->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
+    $tenant->get('/dashboard', 'Dashboard', 'dashboard');
+}, scheme: 'https');
+$router->route(['GET'], '/status', 'Status', host: 'status.example.com');
+
+$uri = $request->getUri(); // PSR-7, in the HTTP adapter
+$result = $router->match('GET', '/dashboard', new MatchContext($uri->getHost(), $uri->getScheme()));
+$result->parameters->get('tenant'); // 'acme' for https://acme.app.com/dashboard
+```
+
+- A host pattern is labels joined by "."; `{name}` matches part or all of one label, "*" one label without capturing. Matching ignores case (RFC 4343).
+- `MatchContext` lowercases the host and drops the port and a trailing dot.
+- A bound route needs a context that meets its binding: `match()` without one serves only unbound routes, so a forgotten context fails closed.
+- Within the static tier and within the pattern tier, bound routes are tried before unbound ones, and routes that differ only by binding can share a path.
+- `#[Controller(host: ..., scheme: ...)]`, `#[Route(host: ..., scheme: ...)]` and route files bind routes too; a route's own host or scheme wins over its group's.
+
+## Trailing slashes and the fallback route
+
+```php
+use KaririCode\Router\Enum\TrailingSlashPolicy;
+
+$router = new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect);
+$router->get('/users', 'UserIndex');
+$router->fallback([ErrorController::class, 'notFound']);
+
+$router->match('GET', '/users/')->redirectTo; // '/users': redirect there with 301 or 308
+$router->match('GET', '/missing')->isFallback; // true: run it, answer 404
+```
+
+| Policy | `/users/` against a route `/users` |
+|---|---|
+| `Strict` (default) | no match: RFC 3986 makes them two paths |
+| `Normalize` | match: trailing slashes are dropped first; patterns may not end with "/" |
+| `Redirect` | a result with `redirectTo` set to `/users`, for your adapter to redirect |
+
+The fallback answers any miss that is not a 405, after the redirect; `MethodNotAllowedException` still throws for a path that exists for other methods. Check `redirectTo` and `isFallback` before dispatching.
 
 ## URL generation
 
@@ -128,7 +189,10 @@ $generator->generate('files.show', ['path' => 'docs/2026/report final.pdf']);
 // '/files/docs/2026/report%20final.pdf'
 $generator->withBase('https://api.example.com')->generate('users.index', [], ['page' => '2']);
 // 'https://api.example.com/users?page=2'
+$generator->generate('archive', ['year' => 2026]); // '/archive/2026' for /archive[/{year:int}[/{month:int}]]
 ```
+
+Optional parts are written down to the deepest one holding a parameter given with a value other than its default. Host parameters never go to the query string: put the host in `withBase()`.
 
 ## Caching the compiled table
 
@@ -146,7 +210,7 @@ if (!$matcher->isCached()) {
 }
 ```
 
-With OPcache on, the table file is read from shared memory. `Integration\SimpleCacheStore` keeps the same table in any PSR-16 cache (`composer require psr/simple-cache` plus an implementation). A table written for other routes is ignored; Closure handlers cannot be cached.
+With OPcache on, the table file is read from shared memory. `Integration\SimpleCacheStore` keeps the same table in any PSR-16 cache (`composer require psr/simple-cache` plus an implementation). A table written for other routes, or by 4.1 (format 1), is ignored; Closure handlers cannot be cached. The trailing-slash policy and the fallback are not part of the table: set them on every boot.
 
 ## Observing matches
 
@@ -163,7 +227,7 @@ $statistics->averageDurationNs();
 $evented = new ObservedRouter($router, new EventDispatcherBridge($psr14Dispatcher)); // RouteMatched, RouteMissed events
 ```
 
-Observers get the method, the result or the failure and the duration, never the path.
+Observers get the method, the result or the failure and the duration, never the path. A fallback result is reported as a miss.
 
 ## Middleware
 
@@ -184,11 +248,9 @@ Every exception extends a family of kariricode/exception, so an edge can map it 
 | `RouteNotFoundException` | NotFound | 5010, 5021 | no route for the path; no route with that name |
 | `MethodNotAllowedException` | NotFound | 5011 | the path exists for other methods; `$e->allowedMethods` feeds the Allow header |
 | `UrlGenerationException` | Validation | 5020, 5022 | missing parameter; value breaks its type |
-| `RouteCompilationException` | Configuration | 5000–5006, 5040–5042 | invalid route definitions; what the cache cannot hold |
+| `RouteCompilationException` | Configuration | 5000–5008, 5040–5042 | invalid route definitions, expressions, hosts and schemes; what the cache cannot hold |
 | `RouteFileException` | Configuration | 5050–5052 | route file missing, not an array, or an invalid entry |
 | `RouteCacheException` | Runtime | 5045–5046 | the cache directory or store refused the write |
-
-`RouteEntry::$host` and `$scheme` are carried to your dispatcher; no matcher reads them yet (ADR-005), so do not rely on them for access control.
 
 ## Development
 
@@ -220,8 +282,8 @@ composer security  # audit of the runtime and the toolchain, secret scan
 
 - [SPEC-001: router architecture](docs/spec/SPEC-001-router-architecture.md)
 - [Quality report against Spec V4.3.3](docs/quality/QD-V433-COMPLIANCE.md)
-- ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parameters (proposed)](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme (proposed)](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback (proposed)](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md)
-- [Upgrading from the 4.0 code](UPGRADE.md)
+- ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md)
+- [Upgrading from 4.1 and from the 4.0 code](UPGRADE.md)
 
 ## License
 

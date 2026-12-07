@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — not part of 4.1, which brings the 4.0 code to the Specification first (ADR-007 to ADR-009); retargeted to 4.2
+Accepted — implemented in 4.2.0 (2026-12-07) with the amendments at the end. Proposed on 2026-03-01 and kept out of 4.1, which brought the 4.0 code to the Specification first (ADR-007 to ADR-009).
 
 ## Date
 
@@ -103,7 +103,7 @@ $router->get('/p/{id}', handler)
 {name:slug}     → (?P<name>[a-z0-9]+(?:-[a-z0-9]+)*)
 ```
 
-### After (V4.1)
+### After (4.2)
 
 ```
 {name}                      → (?P<name>[^/]+)
@@ -155,4 +155,15 @@ Non-breaking. Existing patterns without brackets or custom regex continue to wor
 ## Note (4.1)
 
 4.1 rejects any placeholder that is not `{name}` or `{name:type}` with a built-in type, so `{date:regex(...)}` and `[/{slug}]` fail when the route is defined instead of becoming literal text. Adding this ADR's syntax later is therefore additive: patterns that compile under 4.1 keep their meaning.
+
+## Amendment (4.2.0)
+
+What 4.2.0 implements differs from the decision above in these points:
+
+1. **No `RouteParameterType::Custom` case.** A PHP enum case cannot carry a fragment. An expression stays the PCRE fragment of its parameter: `RoutePattern::$parameterPatterns` holds the fragment of every parameter, and `$parameterTypes` lists only the parameters with a built-in type.
+2. **Expressions are checked beyond compiling.** An expression must compile with the `u` flag inside `\A(?:...)\z`; the check installs a temporary error handler instead of using `@`. It must hold no capturing group, which would shift the positional captures RegexMatcher maps to parameters; groups are counted with `PREG_UNMATCHED_AS_NULL`. It must hold no backtracking verb `(*...)`, which could clash with the matcher's `(*MARK)`. Braces inside an expression are balanced or escaped. A rejected expression is RO 5007 (`InvalidConstraint`).
+3. **`where()` lives on `RouteEntry` only.** The registry's fluent methods keep returning the registry, as in 4.1, so `$router->get(...)->where(...)` does not exist; write `$router->addRoute((new RouteEntry(['GET'], '/u/{name}', $handler))->where('name', '[a-z]+'))`. The copy writes the expression into the pattern as `{name:regex(...)}`, so the pattern stays the one source for matching, caching and generation. A name the pattern lacks is RO 5008 (`UnknownParameter`).
+4. **Optional parts.** The suffix rule is enforced as decided, and an empty optional part is rejected (RO 5000). A parameter of an optional part that the path leaves out is absent from the match, not an empty string, so the route's default applies. A pattern with an optional part is never static; the empty pattern stays static.
+5. **Generation.** Optional parts are written down to the deepest one holding a parameter given with a value other than its default, so a default-valued parameter leaves its part out (`/feed` rather than `/feed/rss`). Every value is percent-encoded segment by segment, so an expression that admits "/" keeps it, as `any` does.
+6. **Anchors.** Compiled patterns use `\A` and `\z`, not `^` and `$`, so a trailing newline never matches.
 

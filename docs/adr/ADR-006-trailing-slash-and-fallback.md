@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — not part of 4.1, which brings the 4.0 code to the Specification first (ADR-007 to ADR-009); retargeted to 4.2
+Accepted — implemented in 4.2.0 (2026-12-07) with the amendments at the end. Proposed on 2026-03-01 and kept out of 4.1, which brought the 4.0 code to the Specification first (ADR-007 to ADR-009).
 
 ## Date
 
@@ -89,5 +89,16 @@ Non-breaking. Default is `Strict` (current behavior). Fallback is opt-in.
 ## References
 
 - RFC 3986 §3.3 — Path component: trailing slash significance
-- RFC 7538 — HTTP 308 Permanent Redirect
+- RFC 7538 — HTTP 308 Permanent Redirect, obsoleted by RFC 9110
+- RFC 9110 §15.4.2 (301) and §15.4.9 (308) — https://www.rfc-editor.org/rfc/rfc9110#section-15.4.9
 - Symfony trailing slash — https://symfony.com/doc/current/routing.html#redirecting-urls-with-a-trailing-slash
+
+## Amendment (4.2.0)
+
+What 4.2.0 implements differs from the decision above in these points:
+
+1. **Normalize.** Every trailing slash is dropped (`/users//` matches `/users`); the root stays "/". `addRoute()` rejects a pattern that ends with "/", other than the root, because no normalised path can reach it (RO 5000).
+2. **Redirect.** The redirect result is a `MatchResult` whose `$redirectTo` holds the other spelling; there is no separate `isRedirect` flag. The router tries the other spelling only after a miss that is not a 405, for the same method and the same `MatchContext`, and returns the route it finds, with its parameters and middleware, so the adapter can still inspect it. The adapter keeps the query string and picks the status: 301, or 308 to keep the method and body. RFC 9110 §15.4.9 now defines 308 and obsoletes RFC 7538.
+3. **Fallback.** `fallback(handler, middleware = [])` takes middleware too. The flag is `MatchResult::$isFallback`, not a field of the route. The fallback is a `RouteEntry` with pattern "/" and the seven HTTP methods, listed for inspection only: it answers any method of any protocol. It is tried after the redirect, never registered in a matcher, never listed by `routes()` or `allowedMethods()`, and a later call replaces it. `ObservedRouter` reports a fallback as a miss with `RouteNotFoundException`, so `MatchStatistics` counts it as not found.
+4. **Caching.** Neither the policy nor the fallback is part of the cached route table: an application that skips registration when `CachedMatcher::isCached()` is true still sets both on every boot.
+5. **Complexity.** `MatchResult::__construct` now takes five optional, named parameters; `tools/complexity-baseline.json` accepts the breach with its reason.

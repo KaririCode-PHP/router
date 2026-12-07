@@ -2,11 +2,11 @@
 
 ## Version
 
-4.1 — 2026-11-27. Supersedes the 4.0.0 text of 2026-03-01, which described matching, caching and bridges that the 4.0 code did not deliver (code review V4.0).
+4.2 — 2026-12-07. Adds optional parts and expressions (ADR-004), host and scheme bindings (ADR-005) and the trailing-slash policy with the fallback route (ADR-006) to the 4.1 text of 2026-11-27, which superseded the 4.0.0 text of 2026-03-01.
 
 ## Abstract
 
-KaririCode\Router resolves a `(method, path)` pair of plain strings to the route that serves it. Static paths resolve through a hash map; paths with placeholders through a few combined PCRE expressions per method, built with branch reset and MARK verbs. Routes come from a fluent API, groups, PHP attributes or arrays; every definition is checked when it is registered. The compiled table can be cached in an OPcache file or a PSR-16 cache, and match outcomes can be observed without coupling the router to any backend.
+KaririCode\Router resolves a `(method, path)` pair of plain strings, and the host and scheme a request arrived on, to the route that serves it. Static paths resolve through a hash map; paths with placeholders through a few combined PCRE expressions per method, built with branch reset and MARK verbs. Routes come from a fluent API, groups, PHP attributes or arrays; every definition is checked when it is registered. The compiled table can be cached in an OPcache file or a PSR-16 cache, and match outcomes can be observed without coupling the router to any backend.
 
 This document specifies the model, the pattern syntax, matching, URL generation, errors and observability. Decisions and their alternatives live in the ADRs; measured quality lives in `docs/quality/QD-V433-COMPLIANCE.md`.
 
@@ -16,28 +16,28 @@ This document specifies the model, the pattern syntax, matching, URL generation,
 
 ```
  protocol adapter (kariricode/http, grpc, websocket, …)
-        │  RequestNormalizer → NormalizedRequest(method, path)
+        │  RequestNormalizer → NormalizedRequest(method, path, original, MatchContext(host, scheme))
         ▼
  ObservedRouter (optional) ──▶ MatchObserver: MatchStatistics, EventDispatcherBridge (PSR-14)
         │
         ▼
- RouteRegistry ── names, duplicates, leading "/" ──┐
-        │ match()                                   │ addRoute()
-        ▼                                           ▼
+ RouteRegistry ── names, duplicates, leading "/", TrailingSlashPolicy, fallback ──┐
+        │ match()                                                                  │ addRoute()
+        ▼                                                                          ▼
  RouteMatcher: CompositeRouteMatcher  or  CachedMatcher ──▶ RouteCacheStore
                 ├─ StaticMatcher (hash map)            ├─ PhpFileStore (OPcache file)
                 └─ RegexMatcher (MARK chunks)          └─ SimpleCacheStore (PSR-16)
         │
         ▼
- MatchResult(route, parameters, middleware) ──▶ dispatcher: MiddlewarePipeline, handler
+ MatchResult(route, parameters, middleware, redirectTo, isFallback) ──▶ dispatcher: MiddlewarePipeline, handler
 ```
 
 Request flow:
 
-1. The adapter passes the method and the path, without query string.
-2. `RouteRegistry::match()` adds a missing leading "/".
-3. The matcher tries the static map, then the expressions of that method.
-4. On a hit, a `MatchResult` is returned. On a miss, `allowedMethods()` decides: a non-empty list throws `MethodNotAllowedException` (405), an empty one `RouteNotFoundException` (404).
+1. The adapter passes the method, the path without query string and, for routes bound to a host or a scheme, a `MatchContext`.
+2. `RouteRegistry::match()` adds a missing leading "/"; under `TrailingSlashPolicy::Normalize` it drops trailing slashes, keeping the root.
+3. The matcher tries the static map, then the expressions of that method. In each tier, routes bound to a host or a scheme come first and count only when the context meets their binding.
+4. On a hit, a `MatchResult` is returned. On a miss, `allowedMethods()` decides: a non-empty list throws `MethodNotAllowedException` (405). Otherwise `Redirect` tries the other trailing-slash spelling, then the fallback answers, and only then `RouteNotFoundException` (404) is thrown.
 
 The router never calls a handler and never reads a protocol's request type (ADR-002).
 
@@ -58,29 +58,32 @@ A route is a `final readonly` value: methods, pattern, handler, and the optional
 | middleware | definitions the dispatcher resolves, outermost first |
 | defaults | strings for parameters the path did not provide |
 | metadata | free-form; only scalars, null and arrays of those can be cached |
-| host, scheme | carried, not matched (ADR-005, proposed) |
+| host | a host pattern (§3.2), compiled at construction into `$hostPattern`; binds the route |
+| scheme | an RFC 3986 scheme in lowercase; binds the route |
 
-`withPrefix()`, `withPrependedMiddleware()` and `withNamePrefix()` return copies.
+A route with a host or a scheme is bound (`isBound()`): it matches only a request whose `MatchContext` meets both (§5.5). A parameter name used by the host and the path is rejected (5001). `withPrefix()`, `withPrependedMiddleware()`, `withNamePrefix()`, `where()` (§3.1) and `withInheritedHost()` return copies; `withInheritedHost()` fills the host and scheme a route names none of, as groups and controllers do.
 
 ### 2.2 RouteRegistry
 
-The registry implements `Contract\Router`. `route()` registers methods of any protocol; `get()` (GET and HEAD), `post()`, `put()`, `patch()` and `delete()` are HTTP shortcuts; `group()` collects a `RouteGroup`; `addRoute()` takes a ready entry. `addRoute()` rejects a pattern that does not start with "/", a second route for a method and pattern already taken, and a name already taken (ADR-007). A rejected route changes nothing. `namedRoute()` is the nullable lookup URL generation uses.
+The registry implements `Contract\Router`. `route()` registers methods of any protocol, with host and scheme; `get()` (GET and HEAD), `post()`, `put()`, `patch()` and `delete()` are HTTP shortcuts; `group()` collects a `RouteGroup`; `host()` collects one whose routes are bound to a host and, optionally, a scheme; `addRoute()` takes a ready entry. `addRoute()` rejects a pattern that does not start with "/", a pattern ending with "/" under `Normalize`, a second route for a method, pattern, host and scheme already taken (hosts compared without case), and a name already taken (ADR-007). Routes that differ only by binding coexist. A rejected route changes nothing. `namedRoute()` is the nullable lookup URL generation uses.
+
+The constructor takes the matcher and the `TrailingSlashPolicy` (§5.6). `fallback(handler, middleware)` sets the route returned for a miss. Neither the policy nor the fallback is part of a cached table: an application sets them on every boot.
 
 ### 2.3 Groups
 
-`RouteGroup` prefixes patterns, prepends middleware and prefixes names. Groups nest; the inner group applies first, so 'stats' in group 'admin.' inside group 'api.' is 'api.admin.stats', with the outer middleware first. An empty pattern stands for the prefix.
+`RouteGroup` prefixes patterns, prepends middleware and prefixes names. Groups nest; the inner group applies first, so 'stats' in group 'admin.' inside group 'api.' is 'api.admin.stats', with the outer middleware first. An empty pattern stands for the prefix. `RouteGroup::host()` binds the routes of a nested group; a route that names its own host or scheme keeps it, and the outer prefix, middleware and name prefix still apply.
 
 ### 2.4 Attributes
 
-`#[Controller(prefix, middleware, namePrefix, host, scheme)]` on a class and `#[Route(pattern, method, name, middleware, defaults, host, scheme)]` on public methods. `AttributeRouteLoader` returns one entry per `#[Route]` (the attribute repeats), with `[class, method]` as handler. A route without pattern uses "/" plus the method name; the prefix and pattern are joined as written, minus a trailing "/" of the prefix.
+`#[Controller(prefix, middleware, namePrefix, host, scheme)]` on a class and `#[Route(pattern, method, name, middleware, defaults, host, scheme)]` on public methods. `AttributeRouteLoader` returns one entry per `#[Route]` (the attribute repeats), with `[class, method]` as handler. A route without pattern uses "/" plus the method name; the prefix and pattern are joined as written, minus a trailing "/" of the prefix. A route's own host and scheme win over the controller's.
 
 ### 2.5 Route files
 
-`ArrayRouteLoader::loadFile()` executes a PHP file that returns an array; `load()` takes the array. A route is `[methods, pattern, handler, name?]` with optional `middleware` and `defaults` keys; methods may be "GET|POST" or a list. A group is `['group' => prefix, 'routes' => [...]]` with optional `middleware` and `name_prefix`. The first entry of the wrong shape throws `RouteFileException` with its position.
+`ArrayRouteLoader::loadFile()` executes a PHP file that returns an array; `load()` takes the array. A route is `[methods, pattern, handler, name?]` with optional `middleware`, `defaults`, `host` and `scheme` keys; methods may be "GET|POST" or a list. A group is `['group' => prefix, 'routes' => [...]]` with optional `middleware`, `name_prefix`, `host` and `scheme`. The first entry of the wrong shape throws `RouteFileException` with its position.
 
 ### 2.6 Types
 
-src/ holds 40 types; the conformance suite checks the count.
+src/ holds 43 types; the conformance suite checks the count.
 
 | Namespace | Types |
 |---|---|
@@ -88,20 +91,20 @@ src/ holds 40 types; the conformance suite checks the count.
 | Cache | PhpFileStore |
 | Contract | MatchObserver, Middleware, RequestNormalizer, RouteCacheStore, RouteMatcher, Router, UrlGenerator |
 | Core | ArrayRouteLoader, AttributeRouteLoader, MatchResult, MatchStatistics, NormalizedRequest, ObservedRouter, RouteEntry, RouteGroup, RouteRegistry |
-| Enum | HttpMethod (deprecated), RouteParameterType |
+| Enum | HttpMethod (deprecated), RouteParameterType, TrailingSlashPolicy |
 | Event | RouteMatched, RouteMissed |
 | Exception | MethodNotAllowedException, RouteCacheException, RouteCompilationException, RouteFileException, RouteNotFoundException, RouterCode, UrlGenerationException |
 | Generator | RouteUrlGenerator |
 | Integration | EventDispatcherBridge (PSR-14), SimpleCacheStore (PSR-16) |
 | Matcher | CachedMatcher, CompositeRouteMatcher, RegexMatcher, StaticMatcher |
 | Middleware | MiddlewarePipeline |
-| ValueObject | RouteParameters, RoutePattern |
+| ValueObject | HostPattern, MatchContext, RouteParameters, RoutePattern |
 
 ---
 
 ## 3. Pattern syntax
 
-Literal text matches itself. A placeholder is `{name}` or `{name:type}`; the name matches `[A-Za-z_][A-Za-z0-9_]*` and appears once per pattern.
+Literal text matches itself. A placeholder is `{name}`, `{name:type}` or `{name:regex(expression)}`; the name matches `[A-Za-z_][A-Za-z0-9_]*` and appears once per pattern.
 
 | Type | Fragment | Matches |
 |---|---|---|
@@ -113,15 +116,27 @@ Literal text matches itself. A placeholder is `{name}` or `{name:type}`; the nam
 
 - No type matches a control character: RFC 3986 paths carry them percent-encoded.
 - Patterns match the raw path, without percent-decoding.
-- Anything else fails at construction with `RouteCompilationException`: a brace outside a placeholder (5000), a malformed placeholder (5000), a repeated name (5001), an unknown type such as `{id:\d+}` or `{id:integr}` (5002). Custom constraints and optional segments are ADR-004, proposed.
+- Anything else fails at construction with `RouteCompilationException`: a brace outside a placeholder (5000), a malformed placeholder (5000), a repeated name (5001), an unknown type such as `{id:\d+}` or `{id:integr}` (5002), a rejected expression (5007), a misplaced bracket (5000).
 
-`RoutePattern` compiles each pattern twice: `$regex`, anchored with `\A` and `\z` and one named group per parameter, matches the pattern alone; `$fragment`, with positional groups and no anchors, is what RegexMatcher joins.
+`RoutePattern` compiles each pattern twice: `$regex`, anchored with `\A` and `\z` and one named group per parameter, matches the pattern alone; `$fragment`, with positional groups and no anchors, is what RegexMatcher joins. It also keeps `$levels`, the pattern split into its required part and each optional part, for URL generation.
+
+### 3.1 Expressions and optional parts
+
+`{day:regex(\d{4}-\d{2}-\d{2})}` constrains a parameter with an expression of the application's own. The expression may hold escaped braces and its own brackets. It must compile under PCRE with the `u` flag, hold no capturing group (group with `(?:...)`), and hold no backtracking verb such as `(*MARK)`, which the matcher reserves; anything else fails with 5007. `RouteEntry::where(name, expression)` writes such an expression into a copy of the route; a name the pattern lacks fails with 5008.
+
+Square brackets mark an optional suffix: `/articles/{id:int}[/{slug}]`, nested as `/archive[/{year:int}[/{month:int}]]`. Optional parts sit at the end of the pattern, hold something, and nest rather than follow each other. An optional part compiles to `(?:...)?`. A parameter it leaves out is absent from the match, so the route's default applies. A pattern with an optional part is not static. The empty pattern stays static, as in 4.1.
+
+### 3.2 Host patterns
+
+`HostPattern` compiles a route's host: labels joined by ".", each made of letters, digits, "-" and `{name}` placeholders, or a lone "*". A placeholder matches part or all of one label (`[^.]+`); "*" matches one label without capturing. Matching ignores case (RFC 4343). `{tenant}.app.com` matches `acme.app.com` with `tenant = acme`, never `a.b.app.com`. An empty label, a port, a scheme or any other character fails with 5007, a repeated name with 5001.
 
 ---
 
 ## 4. Match result and parameters
 
-`MatchResult` holds the route, a `RouteParameters` bag and the middleware list. Parameters are the path's values merged over the route's defaults, as strings. `getInt()` converts a decimal integer that fits `PHP_INT_MAX` and returns the default otherwise. `all()` hands the map on, for request attributes.
+`MatchResult` holds the route, a `RouteParameters` bag and the middleware list. Parameters are the path's values and the host's values merged over the route's defaults, as strings. `getInt()` converts a decimal integer that fits `PHP_INT_MAX` and returns the default otherwise. `all()` hands the map on, for request attributes.
+
+Two results are not plain matches (ADR-006). `$redirectTo` set means only the other trailing-slash spelling matched: the adapter redirects there, keeping the query string, and runs no handler. `$isFallback` set means no route has the path and the route is the registry's fallback: the dispatcher runs it and answers as for a 404.
 
 ---
 
@@ -129,25 +144,33 @@ Literal text matches itself. A placeholder is `{name}` or `{name:type}`; the nam
 
 ### 5.1 StaticMatcher
 
-Routes without placeholders, in `path → method → route`. One array lookup per request. The first route registered for a method and path keeps it.
+Routes without placeholders, in `path → method → routes`. One array lookup per request, then the first route whose binding the context meets: bound routes first, each group in registration order. Among routes with the same binding, the first registered keeps the method and path.
 
 ### 5.2 RegexMatcher
 
-Routes with placeholders, grouped by method, in chunks of 30. A chunk is:
+Routes with placeholders, grouped by method and by binding (host and scheme), in chunks of 30. A chunk is:
 
 ```
 #\A(?|/users/([0-9]+)(*MARK:0)|/posts/([^/\x00-\x1F\x7F]+)/([^/\x00-\x1F\x7F]+)(*MARK:1))\z#u
 ```
 
-Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` is the index of the route that matched; captures map to the route's parameter names by position. Within a method, the first route registered wins. Compilation is lazy and repeats after `add()`. An invalid UTF-8 path never matches (the `u` modifier rejects it). This replaces the 4.0 empty-group mark, which never found a route (ADR-001, Amendment).
+Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` is the index of the route that matched; captures map to the route's parameter names by position. A chunk never mixes bindings, so it is skipped as a whole when the context does not meet its binding. Within a method, bound chunks come first, binding by binding in the order each was first registered, then the unbound ones; within a binding, the first route registered wins. Compilation is lazy and repeats after `add()`. An invalid UTF-8 path never matches (the `u` modifier rejects it). This replaces the 4.0 empty-group mark, which never found a route (ADR-001, Amendment).
 
 ### 5.3 CachedMatcher
 
-`warm()` compiles a `CompositeRouteMatcher` into a table: format version, SHA-256 checksum of the routes, the static map and the chunks, with routes as arrays. A `RouteCacheStore` keeps it: `PhpFileStore` (atomic rename, OPcache invalidation) or `SimpleCacheStore` (PSR-16, key checked at construction). A process that finds a table of this format serves every match from it, rebuilding only the matched route. If the inner matcher has routes, the table must match their checksum, so a stale table is ignored. Closure handlers, object metadata or another inner matcher fail at `warm()` (ADR-003, Amendment).
+`warm()` compiles a `CompositeRouteMatcher` into a table: format version (2 since 4.2), SHA-256 checksum of the routes, the static map and the chunks, with routes as arrays that keep host and scheme. A `RouteCacheStore` keeps it: `PhpFileStore` (atomic rename, OPcache invalidation) or `SimpleCacheStore` (PSR-16, key checked at construction). A process that finds a table of this format serves every match from it, applying bindings as the live matchers do and rebuilding only the matched route; a bound route's host compiles only when the table reaches it. If the inner matcher has routes, the table must match their checksum, so a stale table is ignored; a table of format 1 is ignored too. Closure handlers, object metadata or another inner matcher fail at `warm()` (ADR-003, Amendment).
 
 ### 5.4 405 detection
 
-`allowedMethods(path)` lists every method for which some route matches the path, static and pattern tiers joined, without repeats. `RouteRegistry` turns a non-empty list into `MethodNotAllowedException::allowing()`.
+`allowedMethods(path, context)` lists every method for which some route matches the path and the context meets its binding, static and pattern tiers joined, without repeats. Another host's routes therefore never turn a 404 into a 405. `RouteRegistry` turns a non-empty list into `MethodNotAllowedException::allowing()`.
+
+### 5.5 Host and scheme
+
+`MatchContext(host, scheme)` stores the host lowercase, without port and without the trailing dot of a fully qualified name (an IPv6 literal keeps its brackets), and the scheme lowercase; an empty string counts as absent. `hostParameters(hostPattern, scheme)` returns the host's parameters when the context meets both, `[]` for a route bound to neither, and null otherwise. `Router::match()` and `RouteMatcher::match()` default to a context with neither host nor scheme, which meets only unbound routes: a route bound to a host is never served by an adapter that does not pass one (fail closed). Bindings filter within each tier and never reorder the tiers, so a static unbound route still beats a pattern bound to the host (ADR-005, Amendment).
+
+### 5.6 Trailing slash and fallback
+
+`TrailingSlashPolicy` is set on the registry. `Strict`, the default, keeps `/users` and `/users/` apart, as RFC 3986 does. `Normalize` drops trailing slashes before matching and keeps the root; `addRoute()` then rejects patterns ending with "/". `Redirect` handles a miss with no 405: when the other spelling matches for the same method and context, that route is returned with `$redirectTo` set to it. The adapter answers 301, or 308 to keep the method and body (RFC 9110 §15.4.2, §15.4.9). After that, a fallback set with `fallback()` answers the miss; a 405 always throws (ADR-006, Amendment).
 
 ---
 
@@ -156,10 +179,11 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 `RouteUrlGenerator::generate(name, parameters, query)`:
 
 1. finds the route by name, or throws `RouteNotFoundException::named()` (5021);
-2. replaces each placeholder with the parameter, else the route default, else throws `UrlGenerationException` (5020);
-3. checks the value against the placeholder's type (5022) and percent-encodes it; an `any` value is encoded per segment, keeping "/";
-4. appends parameters that are not placeholders, then `query`, as an RFC 3986 query string;
-5. prepends the base from `withBase()`.
+2. writes the required part of the pattern and each optional part down to the deepest one holding a parameter given with a value other than its default;
+3. replaces each placeholder it writes with the parameter, else the route default, else throws `UrlGenerationException` (5020);
+4. checks the value against the placeholder's type or expression (5022) and percent-encodes it segment by segment, so a value that may hold "/" keeps it;
+5. appends the parameters the route names in neither its path nor its host, then `query`, as an RFC 3986 query string;
+6. prepends the base from `withBase()`; host parameters are the base's concern.
 
 ---
 
@@ -169,7 +193,7 @@ Every exception extends a family base of kariricode/exception 2.0, carries a `Ro
 
 | Range | Stage | Exceptions |
 |---|---|---|
-| 5000–5006 | route definitions | RouteCompilationException (Configuration) |
+| 5000–5008 | route definitions: pattern, methods, handler, duplicates, constraints | RouteCompilationException (Configuration) |
 | 5010–5011 | matching | RouteNotFoundException, MethodNotAllowedException (NotFound) |
 | 5020–5022 | URL generation | UrlGenerationException (Validation), RouteNotFoundException::named() (NotFound) |
 | 5040–5042 | cache table and key | RouteCompilationException (Configuration) |
@@ -180,7 +204,7 @@ Every exception extends a family base of kariricode/exception 2.0, carries a `Ro
 
 ## 8. Observability
 
-`ObservedRouter` decorates a `Router`: it times `match()` on `hrtime()` and calls `MatchObserver::routeMatched()` or `routeMissed()` before returning or rethrowing. Observers receive the method and the result or failure, never the path (Spec V4.3.3 §23.7). `MatchStatistics` counts in memory; `EventDispatcherBridge` dispatches `RouteMatched` and `RouteMissed` to a PSR-14 dispatcher (ADR-009).
+`ObservedRouter` decorates a `Router`: it times `match()` on `hrtime()` and calls `MatchObserver::routeMatched()` or `routeMissed()` before returning or rethrowing. A fallback result is returned and reported as a miss with `RouteNotFoundException`; a redirect result is a match. Observers receive the method and the result or failure, never the path (Spec V4.3.3 §23.7). `MatchStatistics` counts in memory; `EventDispatcherBridge` dispatches `RouteMatched` and `RouteMissed` to a PSR-14 dispatcher (ADR-009).
 
 ---
 
@@ -194,10 +218,10 @@ Every exception extends a family base of kariricode/exception 2.0, carries a `Ro
 
 | Operation | Cost |
 |---|---|
-| static match | O(1) |
-| pattern match | O(n / 30) `preg_match` calls for n patterns of the method |
+| static match | O(1) lookup, then one binding check per route sharing the method and path |
+| pattern match | O(n / 30) `preg_match` calls for n patterns of the method, plus one binding check per chunk |
 | 405 detection | one pass over the chunks of each method |
-| registration | O(1) amortised; compiles the pattern; invalidates the chunks |
+| registration | O(1) amortised; compiles the pattern and the host; invalidates the chunks |
 | chunk compilation | O(n), lazy, once per process (or never, with a cached table) |
 | URL generation | O(p) for p placeholders |
 
@@ -207,16 +231,16 @@ Every exception extends a family base of kariricode/exception 2.0, carries a `Ro
 
 | Principle | How |
 |---|---|
-| P1 Immutable state | RouteEntry, RoutePattern, RouteParameters, MatchResult, the events and the exceptions' data are readonly; withers copy |
-| P2 Flow composition | static → patterns → 405/404; MiddlewarePipeline |
+| P1 Immutable state | RouteEntry, RoutePattern, HostPattern, MatchContext, RouteParameters, MatchResult, the events and the exceptions' data are readonly; withers copy |
+| P2 Flow composition | static → patterns → 405 → redirect → fallback → 404; MiddlewarePipeline |
 | P3 Adaptive optimisation | compiled table in OPcache or PSR-16; lazy compilation |
-| P4 Protocol agnosticism | string methods and paths; normalizers live in protocol packages |
+| P4 Protocol agnosticism | string methods and paths; host and scheme as plain strings in MatchContext; normalizers live in protocol packages |
 | P5 Continuous observability | ObservedRouter with MatchObserver; PSR-14 events |
 
 ---
 
 ## 12. Roadmap
 
-- 4.1: this specification.
-- 4.2 candidates: optional segments and custom constraints (ADR-004), host and scheme matching (ADR-005), trailing-slash policy and fallback route (ADR-006), a DI provider for kariricode/dependency-injection.
+- 4.2: this specification.
+- 4.3 candidates: absolute URLs for bound routes in `RouteUrlGenerator`, a DI provider for kariricode/dependency-injection.
 - 5.0: `Enum\HttpMethod` removed.

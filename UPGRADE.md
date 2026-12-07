@@ -1,8 +1,23 @@
-# Upgrading from the 4.0 code
+# Upgrading
+
+## From 4.1 to 4.2
+
+4.2 adds features; code that calls the router needs no change. Four things can need one:
+
+| What | Change |
+|---|---|
+| A class of yours implements `Contract\Router` or `Contract\RouteMatcher` | add `MatchContext $context = new MatchContext()` to `match()`, and to `allowedMethods()` of a matcher (ADR-005) |
+| A route sets `host` or `scheme` (in 4.1 they were carried, not matched) | the route now matches only when the adapter passes a `MatchContext` that meets them; `match()` without one serves only unbound routes |
+| `CachedMatcher` with a table written by 4.1 | the table (format 1) is ignored until `warm()` runs again |
+| Code that reads `StaticMatcher::exportMap()` or `RegexMatcher::exportRoutes()` | both return lists per method and binding |
+
+New error codes: RO 5007 (an invalid expression, host or scheme) and RO 5008 (`where()` on a parameter the pattern lacks).
+
+## From the 4.0 code
 
 4.0 was never released; this note is for code written against the 4.0 tarball or its README, such as the 4.0 versions of kariricode/http, sse and websocket, which require router ^4.1.
 
-## Exceptions
+### Exceptions
 
 | 4.0 | 4.1 |
 |---|---|
@@ -14,7 +29,7 @@
 
 Messages no longer contain the method, path or values the client sent.
 
-## Classes
+### Classes
 
 | 4.0 | 4.1 |
 |---|---|
@@ -31,7 +46,7 @@ Messages no longer contain the method, path or values the client sent.
 | `RouteGroup` constructor `host`, `scheme` | removed: nothing could set them |
 | `#[Route]` on a class | removed: the loader never read it; use `#[Controller]` |
 
-## Behaviour
+### Behaviour
 
 - Invalid definitions throw `RouteCompilationException` at registration: malformed or repeated placeholders, unknown types, invalid methods, empty handlers, patterns without a leading "/", a second route for the same method and pattern, a second route with the same name.
 - The `string` and `any` types no longer match control characters, and a trailing newline is no longer a match.

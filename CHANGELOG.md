@@ -6,6 +6,29 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.2.0] — 2026-12-07
+
+The three ADRs 4.1 deferred: optional parts and expressions (ADR-004), host and scheme bindings (ADR-005), and the trailing-slash policy with the fallback route (ADR-006). Each ADR is accepted with an amendment that records what changed from the proposal. [UPGRADE.md](UPGRADE.md) lists the four cases that can need a change.
+
+### Added
+
+- Optional parts at the end of a pattern, nested as `/archive[/{year:int}[/{month:int}]]`; a parameter the path leaves out takes its default, and `RouteUrlGenerator` writes an optional part only when one of its parameters differs from its default (ADR-004).
+- Expressions in placeholders, `{day:regex(\d{4}-\d{2}-\d{2})}`, checked when the route is defined: they must compile and hold no capturing group and no backtracking verb. `RouteEntry::where()` writes one into a copy of the route. `RoutePattern` exposes `levels`, `parameterPatterns` and `optionalParameters`.
+- Host and scheme bindings (ADR-005): `ValueObject\MatchContext` carries the request's host and scheme, normalised; `ValueObject\HostPattern` compiles hosts such as `{tenant}.app.com` and `*.example.com`; a host placeholder joins the parameters. `RouteRegistry::host()` and `RouteGroup::host()` bind the routes a callback defines; `route()` and `RouteGroup::map()` take `host` and `scheme`; route files accept `host` and `scheme` on routes and groups. `RouteEntry` gains `$hostPattern`, `isBound()` and `withInheritedHost()`; `NormalizedRequest` gains `$context`.
+- `Enum\TrailingSlashPolicy` (`Strict`, `Normalize`, `Redirect`) on the `RouteRegistry` constructor, and `RouteRegistry::fallback()`; `MatchResult` gains `$redirectTo` and `$isFallback` (ADR-006).
+- Codes RO 5007 `InvalidConstraint` (expressions, hosts, schemes; `RouteCompilationException::invalidConstraint()` and `invalidHost()`) and RO 5008 `UnknownParameter` (`where()` on a name the pattern lacks).
+
+### Changed
+
+- `Contract\Router::match()`, `Contract\RouteMatcher::match()` and `allowedMethods()` take `MatchContext $context = new MatchContext()`. Callers are unaffected; a class outside this package that implements either contract must add the parameter.
+- `RouteEntry::$host` and `$scheme` are matched: a bound route matches only when the context meets its binding, and `match()` without a context serves only unbound routes. A 4.1 route that set host or scheme, which 4.1 documented as not matched, now needs an adapter that passes a `MatchContext`.
+- Within each tier, bound routes are tried before unbound ones; the static tier still comes first. `allowedMethods()` ignores routes whose binding the context does not meet, so another host's routes no longer turn a 404 into a 405.
+- The duplicate check adds the host, compared without case, and the scheme: routes that differ only by binding coexist.
+- `CachedMatcher` writes table format 2, which keeps the bindings; format-1 tables are ignored, so warm the cache again after upgrading. `StaticMatcher::exportMap()` and `RegexMatcher::exportRoutes()` return lists per method and binding.
+- Every generated value is percent-encoded segment by segment, so an expression that admits "/" keeps it, as `any` does.
+- `ObservedRouter` forwards the context and reports a fallback result as a miss.
+- `tools/complexity-baseline.json` accepts `MatchResult::__construct` (five optional, named parameters).
+
 ## [4.1.0] — 2026-11-27
 
 The version kariricode/http, sse and websocket require. 4.0.0 below was never tagged; the code imported from it did not load (a `callable` property) and its regex tier never matched a route, so this release is a rework more than an increment. [UPGRADE.md](UPGRADE.md) maps every change of API.

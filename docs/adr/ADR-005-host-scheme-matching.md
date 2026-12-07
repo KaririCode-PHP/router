@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — not part of 4.1, which brings the 4.0 code to the Specification first (ADR-007 to ADR-009); retargeted to 4.2
+Accepted — implemented in 4.2.0 (2026-12-07) with the amendments at the end. Proposed on 2026-03-01 and kept out of 4.1, which brought the 4.0 code to the Specification first (ADR-007 to ADR-009).
 
 ## Date
 
@@ -141,4 +141,17 @@ Non-breaking. `MatchContext` is optional. Routes without host/scheme constraints
 ## Note (4.1)
 
 Until this ADR is implemented, `RouteEntry::$host` and `$scheme` are carried to the dispatcher and documented as such (README, `Attribute\Controller`): no matcher reads them, so they must not be relied on for access control.
+
+## Amendment (4.2.0)
+
+What 4.2.0 implements differs from the decision above in these points:
+
+1. **Fail closed, without a context too.** The matching table above holds when `match()` gets no context: the default context has neither host nor scheme, so a bound route is skipped. The sentence "filtering is only applied when MatchContext is provided" is withdrawn. Under it, an adapter that forgot the context would serve host-bound routes on every host, the false sense of security this ADR set out to remove. Routes without host or scheme behave as before. A route that set host or scheme under 4.1, where no matcher read them, now needs an adapter that passes a `MatchContext`; the CHANGELOG lists it under Changed.
+2. **Signature.** `Router::match()`, `RouteMatcher::match()` and `RouteMatcher::allowedMethods()` take `MatchContext $context = new MatchContext()` rather than `?MatchContext $context = null`, so no implementation handles null. Callers are unaffected. A class outside this package that implements either contract must add the parameter; inside the KaririCode organisation only this package implements them.
+3. **`MatchContext` has no port.** It holds the host and the scheme, normalised: lowercase, without port and without the trailing dot of a fully qualified name, an IPv6 literal kept in brackets, an empty string read as absent. No route constrains a port.
+4. **Partitions, not a post-match filter.** A combined expression returns only its first hit, so "accept or continue" cannot run after it. StaticMatcher keeps a list per method and path, bound routes first. RegexMatcher chunks routes per binding, bound bindings in the order each was first registered, unbound ones last, and skips a chunk whose binding the context does not meet. The tiers keep their order: a static route, bound or not, beats every pattern. Within a tier, bound routes are tried before unbound ones, so a constrained route is never shadowed by an earlier unconstrained one, the registration-order caveat Laravel documents for domain routes.
+5. **405 detection takes the context.** `allowedMethods()` counts only routes whose binding the context meets, so another host's routes never turn a 404 into a 405.
+6. **Host patterns.** `HostPattern` accepts labels of letters, digits and "-" with `{name}` placeholders, or a lone "*"; a placeholder matches part or all of one label (`[^.]+`). There are no typed host placeholders. The expression is anchored with `\A` and `\z` and compiled with the `i` flag. An invalid host is RO 5007 (`RouteCompilationException::invalidHost()`), and so is an invalid scheme, which must be an RFC 3986 scheme in lowercase. A name used by both the host and the path is RO 5001.
+7. **Registration.** `RouteRegistry::route()` and `RouteGroup::map()` take host and scheme. `RouteRegistry::host()` and `RouteGroup::host()` bind the routes a callback defines, keeping a route's own host or scheme. Route files accept `host` and `scheme` on routes and groups. The duplicate key adds the host, compared without case, and the scheme, so routes that differ only by binding coexist.
+8. **Around the matchers.** `NormalizedRequest` carries a `MatchContext`, so a protocol normalizer can fill it. `ObservedRouter` forwards it. `RouteUrlGenerator` keeps host parameters out of the query string; absolute URLs built from host patterns are a 4.3 candidate. The cached table moves to format 2, which keeps host and scheme per route and ignores format-1 tables.
 
