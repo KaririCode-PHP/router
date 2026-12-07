@@ -1,8 +1,43 @@
 # KaririCode Router
 
-Protocol-agnostic routing for PHP 8.4+. The router resolves a method and a path, both plain strings, to the route that serves them: static paths through a hash map, paths with placeholders through a few combined PCRE expressions per method. Routes can be bound to a host such as `{tenant}.app.com` and to a scheme. Routes come from a fluent API, groups, PHP attributes or route files, and every definition is checked when it is registered. The compiled table can live in an OPcache file or a PSR-16 cache.
+[![CI](https://github.com/KaririCode-PHP/router/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/router/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/router)](https://packagist.org/packages/kariricode/router)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+
+Protocol-agnostic routing with typed parameters, URL generation and an OPcache-friendly compiled route table.
+
+The router resolves a method and a path, both plain strings, to the route that serves them: static paths through a hash map, paths with placeholders through a few combined PCRE expressions per method. Routes can be bound to a host such as `{tenant}.app.com` and to a scheme. Routes come from a fluent API, groups, PHP attributes or route files, and every definition is checked when it is registered. The compiled table can live in an OPcache file or a PSR-16 cache.
 
 Because methods are strings, the same router serves HTTP verbs, gRPC operations (`UNARY`), WebSocket events (`SUBSCRIBE`) or CLI commands (`RUN`). Protocol packages such as kariricode/http provide a `RequestNormalizer` that turns their request into those two strings; the router depends on none of them.
+
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Defining routes](#defining-routes)
+- [Pattern syntax](#pattern-syntax)
+- [Hosts and schemes](#hosts-and-schemes)
+- [Trailing slashes and the fallback route](#trailing-slashes-and-the-fallback-route)
+- [URL generation](#url-generation)
+- [Caching the compiled table](#caching-the-compiled-table)
+- [Observing matches](#observing-matches)
+- [Middleware](#middleware)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Requirements
+
+PHP 8.4 or later. The runtime needs only kariricode/exception, which brings kariricode/contract.
 
 ## Installation
 
@@ -10,9 +45,7 @@ Because methods are strings, the same router serves HTTP verbs, gRPC operations 
 composer require kariricode/router
 ```
 
-PHP 8.4 or later. The runtime needs only kariricode/exception, which brings kariricode/contract.
-
-## Quick start
+## Usage
 
 ```php
 use KaririCode\Router\Core\RouteRegistry;
@@ -252,6 +285,19 @@ Every exception extends a family of kariricode/exception, so an edge can map it 
 | `RouteFileException` | Configuration | 5050–5052 | route file missing, not an array, or an invalid entry |
 | `RouteCacheException` | Runtime | 5045–5046 | the cache directory or store refused the write |
 
+## Conformance
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 1 |
+| Error codes | RO 5000–5099 |
+
+The ASVS 5.0 requirements, one by one, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
+latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
 ## Development
 
 The quality toolchain is installed by [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) at the versions `devkit.php` pins, and runs with the configs at the root of this repository.
@@ -273,7 +319,7 @@ composer security  # audit of the runtime and the toolchain, secret scan
 | `composer test` | unit, integration and conformance suites |
 | `composer test-conformance` | KaririCode Spec V4.3.3 §29.2 rules |
 | `composer phpstan` / `composer psalm` | level max / errorLevel 1 |
-| `composer complexity` | §13 budgets |
+| `composer complexity` | Spec §13 budgets |
 | `composer mutation` | Infection, MSI ≥ 80% |
 | `composer cs-check` / `composer cs-fix` | PER Coding Style |
 | `composer sbom` | CycloneDX 1.5 SBOM |
@@ -285,6 +331,22 @@ composer security  # audit of the runtime and the toolchain, secret scan
 - ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md)
 - [Upgrading from 4.1 and from the 4.0 code](UPGRADE.md)
 
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/router/issues); pull requests
+must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE) © Walmir Silva
