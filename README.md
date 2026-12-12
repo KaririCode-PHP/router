@@ -26,6 +26,7 @@ Because methods are strings, the same router serves HTTP verbs, gRPC operations 
 - [Caching the compiled table](#caching-the-compiled-table)
 - [Observing matches](#observing-matches)
 - [Middleware](#middleware)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -283,6 +284,13 @@ $response = (new MiddlewarePipeline())->execute($middlewareInstances, $handler, 
 ```
 
 `Contract\Middleware` works on a context array, so the same middleware serves every protocol. PSR-15 middleware stays in kariricode/http.
+
+## Limits
+
+- Routes with closure handlers, metadata holding objects or other unserializable values cannot be cached: `warm()` fails with `RouteCompilationException` ([ADR-003](docs/adr/ADR-003-opcache-route-caching.md)).
+- `where()` exists on `RouteEntry` only: the registry's fluent methods return the registry, so `$router->get(...)->where(...)` does not work ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md), amendment 4.2.0).
+- A constraint expression may hold no capturing group and no backtracking verb `(*...)` (RO 5007) ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md)).
+- The router matches a method and a path from any protocol, but it does not serve requests: the HTTP, gRPC, WebSocket and SSE packages normalize their requests for it ([ADR-002](docs/adr/ADR-002-protocol-agnostic-design.md)).
 
 ## Errors
 
