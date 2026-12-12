@@ -40,6 +40,9 @@ This means developers who set `host: 'api.example.com'` or `scheme: 'https'` get
 The `Router` contract gains an optional `MatchContext` parameter:
 
 ```php
+use KaririCode\Router\ValueObject\MatchContext;
+use KaririCode\Router\Core\MatchResult;
+
 interface Router
 {
     public function match(string $method, string $uri, ?MatchContext $context = null): MatchResult;
@@ -73,6 +76,10 @@ Yes              Yes                Match only if host matches
 Same logic for scheme. Host matching supports parameterized patterns:
 
 ```php
+use KaririCode\Router\Attribute\Controller;
+use KaririCode\Router\ValueObject\MatchContext;
+use KaririCode\Router\Core\MatchResult;
+
 #[Controller('/', host: '{tenant}.app.com')]
 class TenantController { ... }
 

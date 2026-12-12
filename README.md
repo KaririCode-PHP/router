@@ -134,6 +134,7 @@ return [
 ```
 
 ```php
+// illustrative — needs the setup of your application
 use KaririCode\Router\Core\ArrayRouteLoader;
 
 foreach ((new ArrayRouteLoader())->loadFile(__DIR__ . '/config/routes.php') as $route) {
@@ -174,7 +175,9 @@ A static route beats a pattern that also matches its path, whatever the order: `
 A route bound to a host or a scheme matches only when the request arrived on them. Pass both in a `MatchContext`; a host placeholder joins the parameters.
 
 ```php
+// illustrative — $request comes from your application or an earlier example
 use KaririCode\Router\ValueObject\MatchContext;
+use KaririCode\Router\Core\RouteGroup;
 
 $router->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
     $tenant->get('/dashboard', 'Dashboard', 'dashboard');
@@ -196,6 +199,7 @@ $result->parameters->get('tenant'); // 'acme' for https://acme.app.com/dashboard
 
 ```php
 use KaririCode\Router\Enum\TrailingSlashPolicy;
+use KaririCode\Router\Core\RouteRegistry;
 
 $router = new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect);
 $router->get('/users', 'UserIndex');
@@ -216,6 +220,9 @@ The fallback answers any miss that is not a 405, after the redirect; `MethodNotA
 ## URL generation
 
 ```php
+// illustrative — needs the setup of your application
+use KaririCode\Router\Generator\RouteUrlGenerator;
+
 $generator = new RouteUrlGenerator($router);
 $generator->generate('users.show', ['id' => 42, 'tab' => 'posts']);   // '/users/42?tab=posts'
 $generator->generate('files.show', ['path' => 'docs/2026/report final.pdf']);
@@ -230,9 +237,11 @@ Optional parts are written down to the deepest one holding a parameter given wit
 ## Caching the compiled table
 
 ```php
+// illustrative — reads files or directories of your application
 use KaririCode\Router\Cache\PhpFileStore;
 use KaririCode\Router\Matcher\CachedMatcher;
 use KaririCode\Router\Matcher\CompositeRouteMatcher;
+use KaririCode\Router\Core\RouteRegistry;
 
 $matcher = new CachedMatcher(new CompositeRouteMatcher(), new PhpFileStore(__DIR__ . '/var/cache/routes.php'));
 $router = new RouteRegistry($matcher);
@@ -248,6 +257,7 @@ With OPcache on, the table file is read from shared memory. `Integration\SimpleC
 ## Observing matches
 
 ```php
+// illustrative — needs the setup of your application
 use KaririCode\Router\Core\MatchStatistics;
 use KaririCode\Router\Core\ObservedRouter;
 use KaririCode\Router\Integration\EventDispatcherBridge;
@@ -265,6 +275,7 @@ Observers get the method, the result or the failure and the duration, never the 
 ## Middleware
 
 ```php
+// illustrative — $middlewareInstances comes from your application or an earlier example
 use KaririCode\Router\Middleware\MiddlewarePipeline;
 
 $response = (new MiddlewarePipeline())->execute($middlewareInstances, $handler, $context);
