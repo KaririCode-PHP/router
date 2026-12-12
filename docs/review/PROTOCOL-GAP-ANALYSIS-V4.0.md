@@ -58,6 +58,7 @@ GraphQL         QUERY           /graphql/users
 ### What the Code Actually Does
 
 ```php
+// illustrative — a fragment of a larger file
 // RouteEntry.php — L23-24
 /** @param list<HttpMethod> $methods */
 public function __construct(
@@ -92,6 +93,7 @@ with `$methods = ["GetUser"]` or `$methods = ["SUBSCRIBE"]`).
 **V3.1 Integration (WORKED):**
 
 ```php
+// illustrative — GrpcAdapter is a class of your application
 // gRPC → Router V3.1 via GrpcAdapter
 $adapter = new GrpcAdapter();
 $genericRequest = $adapter->adaptRequest($grpcContext);
@@ -103,6 +105,11 @@ $match = $router->match($genericRequest);
 **V4.0 Integration (BROKEN):**
 
 ```php
+// illustrative — a fragment of a larger file
+use KaririCode\Router\Enum\HttpMethod;
+use KaririCode\Router\Core\RouteEntry;
+use KaririCode\Router\Core\RouteRegistry;
+
 // gRPC → Router V4.0 — FAILS at registration
 $registry = new RouteRegistry();
 
@@ -268,6 +275,7 @@ V3.1: src/Adapter/
 ### 5.4 Protocol-Aware Route Registration
 
 ```php
+// illustrative — needs the setup of your application
 // V3.1 — multi-protocol registration
 $router->register(
     Protocol::GRPC,
@@ -298,6 +306,9 @@ only the registration path — `RouteEntry.methods` must accept any string, not 
 ### 6.1 Change `RouteEntry.methods` to `list<string>` (CRITICAL)
 
 ```php
+// illustrative — a fragment of a larger file
+use KaririCode\Router\Enum\HttpMethod;
+
 // BEFORE (V4.0) — HTTP-coupled
 final readonly class RouteEntry
 {
@@ -332,6 +343,10 @@ final readonly class RouteEntry
 ### 6.2 Update Matchers (Minimal — already string-based internally)
 
 ```php
+// illustrative — $route comes from your application or an earlier example
+use KaririCode\Router\Matcher\RegexMatcher;
+use KaririCode\Router\Matcher\StaticMatcher;
+
 // StaticMatcher::add() — BEFORE
 foreach ($route->methods as $method) {
     $this->map[$route->pattern][$method->label()] = $route;
@@ -351,6 +366,7 @@ foreach ($route->methods as $method) {
 ### 6.3 Keep HTTP Shortcuts (Backward Compatible)
 
 ```php
+// illustrative — a fragment of a larger file
 // RouteRegistry — shortcuts remain, but use strings internally
 public function get(string $pattern, ...): self
 {
@@ -384,6 +400,7 @@ enum HttpMethod
 ### 6.5 Add Protocol Adapters (Optional — in `src/Adapter/`)
 
 ```php
+// illustrative — a fragment of a larger file
 src/Adapter/
 ├── HttpAdapter.php         // PSR-7 → match(string, string)
 ├── GrpcAdapter.php         // gRPC context → match(string, string)
@@ -458,6 +475,7 @@ enum Protocol
 After fix, these must all work:
 
 ```php
+// illustrative — $registry comes from your application or an earlier example
 // HTTP (existing — no change)
 $registry->get('/users/{id}', [UserController::class, 'show']);
 $registry->match('GET', '/users/42');

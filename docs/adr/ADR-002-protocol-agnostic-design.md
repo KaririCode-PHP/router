@@ -48,6 +48,8 @@ Every protocol can be decomposed into a `(method, uri)` pair. The router's contr
 The `Router` contract accepts `(string $method, string $uri)` instead of any request object:
 
 ```php
+use KaririCode\Router\Core\MatchResult;
+
 interface Router
 {
     public function match(string $method, string $uri): MatchResult;
@@ -123,6 +125,9 @@ Type safety vs. universality. PSR-7 gives compile-time guarantees for HTTP-speci
 ### HTTP (PSR-7)
 
 ```php
+use KaririCode\Router\Core\MatchResult;
+use KaririCode\Router\Contract\Router;
+
 final class HttpAdapter
 {
     public function __construct(private readonly Router $router) {}
@@ -140,6 +145,8 @@ final class HttpAdapter
 ### gRPC
 
 ```php
+use KaririCode\Router\Core\MatchResult;
+
 final class GrpcAdapter
 {
     public function dispatch(string $serviceName, string $methodName): MatchResult
@@ -152,6 +159,8 @@ final class GrpcAdapter
 ### CLI
 
 ```php
+use KaririCode\Router\Core\MatchResult;
+
 final class CliAdapter
 {
     public function dispatch(string $commandName): MatchResult

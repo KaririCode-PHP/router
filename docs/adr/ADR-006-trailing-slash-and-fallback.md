@@ -41,6 +41,9 @@ enum TrailingSlashPolicy
 ```
 
 ```php
+use KaririCode\Router\Core\RouteRegistry;
+use KaririCode\Router\Enum\TrailingSlashPolicy;
+
 $router = new RouteRegistry(
     trailingSlash: TrailingSlashPolicy::Normalize,
 );
