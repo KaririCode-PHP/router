@@ -33,6 +33,8 @@ use KaririCode\Exception\NotFoundException;
  * §8.4; RFC 9110 §15.5.5; ADR-007.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.5.5
+ *
+ * @api
  */
 final class RouteNotFoundException extends NotFoundException
 {

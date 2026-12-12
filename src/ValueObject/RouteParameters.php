@@ -30,6 +30,8 @@ use Countable;
  * References: RFC 3986 §2.1 (percent-encoding) and §3.3; SPEC-001 §4.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-2.1
+ *
+ * @api
  */
 final readonly class RouteParameters implements Countable
 {

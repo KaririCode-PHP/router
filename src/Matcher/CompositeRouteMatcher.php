@@ -37,6 +37,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * References: ADR-001 (composite matching strategy); SPEC-001 §5.
  *
  * @see https://nikic.github.io/2014/02/18/Fast-request-routing-using-regular-expressions.html
+ *
+ * @api
  */
 final readonly class CompositeRouteMatcher implements RouteMatcher
 {

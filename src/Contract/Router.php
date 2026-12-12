@@ -42,6 +42,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * find returns null); RFC 3986 §3.3.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+ *
+ * @api
  */
 interface Router
 {

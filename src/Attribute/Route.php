@@ -30,6 +30,8 @@ use KaririCode\Router\Enum\HttpMethod;
  * References: SPEC-001 §2.4; ADR-002 (method strings); PHP attributes.
  *
  * @see https://www.php.net/manual/en/language.attributes.php
+ *
+ * @api
  */
 #[Attribute(Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 final readonly class Route

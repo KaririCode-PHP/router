@@ -39,6 +39,8 @@ use KaririCode\Router\ValueObject\RouteParameters;
  * fallback results).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+ *
+ * @api
  */
 final readonly class MatchResult
 {

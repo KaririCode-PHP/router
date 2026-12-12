@@ -30,6 +30,8 @@ use KaririCode\Router\Exception\RouteCacheException;
  * References: ADR-003 (route cache); ADR-009; PSR-16.
  *
  * @see https://www.php-fig.org/psr/psr-16/
+ *
+ * @api
  */
 interface RouteCacheStore
 {

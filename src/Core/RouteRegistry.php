@@ -66,6 +66,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * §9.3.2 (HEAD).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.3.2
+ *
+ * @api
  */
 final class RouteRegistry implements Router
 {

@@ -46,6 +46,8 @@ use KaririCode\Router\Exception\UrlGenerationException;
  * (optional parts); ADR-005 (host parameters).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-2.1
+ *
+ * @api
  */
 final readonly class RouteUrlGenerator implements UrlGenerator
 {

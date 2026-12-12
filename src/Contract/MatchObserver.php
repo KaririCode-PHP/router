@@ -39,6 +39,8 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  * same pattern.
  *
  * @see https://www.php.net/manual/en/function.hrtime.php
+ *
+ * @api
  */
 interface MatchObserver
 {

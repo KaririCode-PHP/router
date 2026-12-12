@@ -35,6 +35,8 @@ use Attribute;
  * References: SPEC-001 §2.4; ADR-005; PHP attributes.
  *
  * @see https://www.php.net/manual/en/language.attributes.php
+ *
+ * @api
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 final readonly class Controller

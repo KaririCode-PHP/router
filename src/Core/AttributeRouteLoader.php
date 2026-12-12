@@ -41,6 +41,8 @@ use ReflectionMethod;
  * References: PHP attributes (RFC "Attributes v2"); SPEC-001 §2.4.
  *
  * @see https://www.php.net/manual/en/language.attributes.php
+ *
+ * @api
  */
 final readonly class AttributeRouteLoader
 {

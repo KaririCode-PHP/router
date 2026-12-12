@@ -30,6 +30,8 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  * References: PSR-14; ARFA 1.3 P5; RFC 9110 §15.5.5 and §15.5.6.
  *
  * @see https://www.php-fig.org/psr/psr-14/
+ *
+ * @api
  */
 final readonly class RouteMissed
 {

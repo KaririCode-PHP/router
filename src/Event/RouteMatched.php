@@ -29,6 +29,8 @@ use KaririCode\Router\Core\MatchResult;
  * are past participles).
  *
  * @see https://www.php-fig.org/psr/psr-14/
+ *
+ * @api
  */
 final readonly class RouteMatched
 {

@@ -29,6 +29,8 @@ use KaririCode\Router\Exception\UrlGenerationException;
  * SPEC-001 §6.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-5.3
+ *
+ * @api
  */
 interface UrlGenerator
 {

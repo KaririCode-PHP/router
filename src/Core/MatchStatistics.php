@@ -32,6 +32,8 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  * §18 (asymmetric visibility instead of getters).
  *
  * @see https://www.php.net/manual/en/language.oop5.properties.php#language.oop5.properties.asymmetric-property-visibility
+ *
+ * @api
  */
 final class MatchStatistics implements MatchObserver
 {

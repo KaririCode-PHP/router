@@ -29,6 +29,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * scheme); RFC 3986 §3 (URI components).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3
+ *
+ * @api
  */
 final readonly class NormalizedRequest
 {

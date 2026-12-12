@@ -33,6 +33,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * References: PSR-14; ARFA 1.3 P5; ADR-009; MatchObserver.
  *
  * @see https://www.php-fig.org/psr/psr-14/
+ *
+ * @api
  */
 final readonly class EventDispatcherBridge implements MatchObserver
 {

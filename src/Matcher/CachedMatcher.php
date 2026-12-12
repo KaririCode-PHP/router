@@ -60,6 +60,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * @psalm-type CachedRoute = array{methods: non-empty-list<string>, pattern: string, handler: string|array{0: string, 1: string}, name: ?string, middleware: list<string>, defaults: array<string, string>, metadata: array<string, mixed>, host: ?string, scheme: ?string}
  * @psalm-type CompiledTable = array{format: int, checksum: string, static: array<string, array<string, non-empty-list<CachedRoute>>>, dynamic: array<string, list<array{regex: non-empty-string, routes: non-empty-list<CachedRoute>}>>}
+ *
+ * @api
  */
 final class CachedMatcher implements RouteMatcher
 {

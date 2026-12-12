@@ -38,6 +38,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * SPEC-001 §5.
  *
  * @see https://nikic.github.io/2014/02/18/Fast-request-routing-using-regular-expressions.html
+ *
+ * @api
  */
 interface RouteMatcher
 {

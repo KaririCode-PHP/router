@@ -52,6 +52,8 @@ use KaririCode\Router\ValueObject\RoutePattern;
  * (scheme).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.1
+ *
+ * @api
  */
 final readonly class RouteEntry
 {
