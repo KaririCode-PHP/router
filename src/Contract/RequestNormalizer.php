@@ -40,6 +40,8 @@ use KaririCode\Router\Core\NormalizedRequest;
  * protocol packages); RFC 3986 §3.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3
+ *
+ * @api
  */
 interface RequestNormalizer
 {

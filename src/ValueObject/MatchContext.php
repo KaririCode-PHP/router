@@ -36,6 +36,8 @@ namespace KaririCode\Router\ValueObject;
  * RFC 3986 §3.1 and §3.2.2; RFC 4343 (case-insensitive names).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-7.2
+ *
+ * @api
  */
 final readonly class MatchContext
 {

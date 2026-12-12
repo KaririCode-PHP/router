@@ -31,6 +31,8 @@ use Throwable;
  * References: KaririCode Spec V4.3.3 §8.4; ADR-003 (route cache).
  *
  * @see https://www.php.net/manual/en/function.rename.php
+ *
+ * @api
  */
 final class RouteCacheException extends RuntimeException
 {

@@ -34,6 +34,8 @@ use KaririCode\Exception\NotFoundException;
  * §10.2.1 (Allow); ADR-007.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.5.6
+ *
+ * @api
  */
 final class MethodNotAllowedException extends NotFoundException
 {

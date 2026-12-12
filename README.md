@@ -28,6 +28,7 @@ Because methods are strings, the same router serves HTTP verbs, gRPC operations 
 - [Middleware](#middleware)
 - [Errors](#errors)
 - [Conformance](#conformance)
+- [Compatibility](#compatibility)
 - [Development](#development)
 - [Documentation](#documentation)
 - [Security](#security)
@@ -308,6 +309,10 @@ Every exception extends a family of kariricode/exception, so an edge can map it 
 The ASVS 5.0 requirements, one by one, with the tests behind them:
 [SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
 latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
+## Compatibility
+
+The 43 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

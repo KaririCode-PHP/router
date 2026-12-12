@@ -36,6 +36,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * SPEC-001 §5.1.
  *
  * @see https://www.php.net/manual/en/language.types.array.php
+ *
+ * @api
  */
 final class StaticMatcher implements RouteMatcher
 {

@@ -36,6 +36,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * GoF Decorator.
  *
  * @see https://www.php.net/manual/en/function.hrtime.php
+ *
+ * @api
  */
 final readonly class ObservedRouter implements Router
 {

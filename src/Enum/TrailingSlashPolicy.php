@@ -37,6 +37,8 @@ namespace KaririCode\Router\Enum;
  * 9110 §15.4.2 (301) and §15.4.9 (308), which obsolete RFC 7538.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.4.9
+ *
+ * @api
  */
 enum TrailingSlashPolicy
 {

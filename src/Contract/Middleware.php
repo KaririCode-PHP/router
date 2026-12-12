@@ -32,6 +32,8 @@ namespace KaririCode\Router\Contract;
  * References: ADR-002; PSR-15, the model it decouples from.
  *
  * @see https://www.php-fig.org/psr/psr-15/
+ *
+ * @api
  */
 interface Middleware
 {

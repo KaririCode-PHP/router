@@ -52,6 +52,8 @@ use KaririCode\Router\Exception\RouteFileException;
  * References: SPEC-001 §2.5 (route files); ADR-002; ADR-005; ADR-009.
  *
  * @see https://www.php.net/manual/en/function.require.php
+ *
+ * @api
  */
 final readonly class ArrayRouteLoader
 {

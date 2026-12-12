@@ -37,6 +37,8 @@ use KaririCode\Router\Exception\RouteCacheException;
  * and rename (atomic on POSIX).
  *
  * @see https://www.php.net/manual/en/function.opcache-invalidate.php
+ *
+ * @api
  */
 final readonly class PhpFileStore implements RouteCacheStore
 {

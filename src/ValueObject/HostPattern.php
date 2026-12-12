@@ -41,6 +41,8 @@ use KaririCode\Router\Exception\RouteCompilationException;
  * insensitivity); RFC 9110 §7.2 (Host).
  *
  * @see https://www.rfc-editor.org/rfc/rfc4343
+ *
+ * @api
  */
 final readonly class HostPattern
 {

@@ -31,6 +31,8 @@ namespace KaririCode\Router\Enum;
  * RFC 9562 §4 (UUID format); ADR-004 (expressions with regex(...)).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+ *
+ * @api
  */
 enum RouteParameterType
 {

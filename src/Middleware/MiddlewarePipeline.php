@@ -33,6 +33,8 @@ use KaririCode\Router\Contract\Middleware;
  * References: ADR-002; PSR-15, the model it follows without PSR-7.
  *
  * @see https://www.php-fig.org/psr/psr-15/
+ *
+ * @api
  */
 final readonly class MiddlewarePipeline
 {

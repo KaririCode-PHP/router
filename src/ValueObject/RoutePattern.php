@@ -56,6 +56,8 @@ use KaririCode\Router\Exception\RouteCompilationException;
  * (two-tier matching).
  *
  * @see https://www.php.net/manual/en/regexp.reference.subpatterns.php
+ *
+ * @api
  */
 final readonly class RoutePattern
 {

@@ -30,6 +30,8 @@ use KaririCode\Exception\ValidationException;
  * recomposition); ADR-007.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-5.3
+ *
+ * @api
  */
 final class UrlGenerationException extends ValidationException
 {

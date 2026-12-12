@@ -35,6 +35,8 @@ use Psr\SimpleCache\CacheInterface;
  * §8.4 (the PSR boundary).
  *
  * @see https://www.php-fig.org/psr/psr-16/
+ *
+ * @api
  */
 final readonly class SimpleCacheStore implements RouteCacheStore
 {

@@ -27,6 +27,8 @@ use KaririCode\Exception\ConfigurationException;
  * References: KaririCode Spec V4.3.3 §8.4 and §8.5; ADR-007.
  *
  * @see https://www.php.net/manual/en/function.require.php
+ *
+ * @api
  */
 final class RouteFileException extends ConfigurationException
 {

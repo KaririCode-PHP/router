@@ -35,6 +35,8 @@ use KaririCode\Exception\ConfigurationException;
  * syntax); RFC 9110 §5.6.2 (tokens); ADR-007.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-5.6.2
+ *
+ * @api
  */
 final class RouteCompilationException extends ConfigurationException
 {

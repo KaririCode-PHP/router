@@ -50,6 +50,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * expressions".
  *
  * @see https://www.pcre.org/current/doc/html/pcre2pattern.html#SEC15
+ *
+ * @api
  */
 final class RegexMatcher implements RouteMatcher
 {

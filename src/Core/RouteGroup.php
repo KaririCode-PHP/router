@@ -37,6 +37,8 @@ use Closure;
  * 'admin.stats' inside 'admin.'.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+ *
+ * @api
  */
 final class RouteGroup
 {

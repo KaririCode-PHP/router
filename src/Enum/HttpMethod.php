@@ -27,6 +27,8 @@ namespace KaririCode\Router\Enum;
  * @deprecated since 4.1: pass method strings ('GET', 'POST'); removed in 5.0.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9
+ *
+ * @api
  */
 enum HttpMethod: string
 {
