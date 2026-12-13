@@ -9,6 +9,7 @@ declare(strict_types=1);
 // analysers need them for the two optional classes in Integration/, which
 // users enable by installing a PSR-14 dispatcher or a PSR-16 cache.
 return [
+    'quality_profile' => 'kariricode',
     'root_configs' => true,
     'tools' => [
         'phpunit' => '11.5.56',

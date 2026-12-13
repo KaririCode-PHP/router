@@ -69,6 +69,7 @@
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
         "psalm": "kcode run psalm --no-cache",
         "complexity": "kcode complexity src tools/complexity-baseline.json",
+        "perf-audit": "kcode perf:audit",
         "mutation": "kcode run infection --threads=max --no-progress --show-mutations",
         "security": [
             "@composer validate --strict",
