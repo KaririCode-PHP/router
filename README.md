@@ -311,14 +311,13 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | V4.3.3 |
+| KaririCode Specification | 4.6.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | RO 5000–5099 |
 
 The ASVS 5.0 requirements, one by one, with the tests behind them:
-[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
-latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
 ## Compatibility
 
@@ -353,6 +352,7 @@ composer security  # audit of the runtime and the toolchain, secret scan
 ## Documentation
 
 - [SPEC-001: router architecture](docs/spec/SPEC-001-router-architecture.md)
+- [QD-V460-COMPLIANCE: kariricode/router](docs/quality/QD-V460-COMPLIANCE.md)
 - [Quality report against Spec V4.3.3](docs/quality/QD-V433-COMPLIANCE.md)
 - ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md)
 - [Upgrading from 4.1 and from the 4.0 code](UPGRADE.md)
