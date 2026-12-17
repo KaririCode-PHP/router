@@ -1,8 +1,8 @@
 # QD-V460-COMPLIANCE: kariricode/router
 
 Quality record against KaririCode Specification 4.6.0 (§29.4), written from
-measured runs: the CI run of `main` at `26fa3c66d26dc94adc6ea21254649bb39f7d2b16`
-(2026-12-16), [run 49954924207](https://github.com/KaririCode-PHP/router/actions/runs/49954924207), on PHP 8.4.28 with KaririCode Devkit
+measured runs: the CI run of `main` at `8ae147502b93afcabdad3540a2570c66ccba7baf`
+(2026-12-17), [run 49969003938](https://github.com/KaririCode-PHP/router/actions/runs/49969003938), on PHP 8.4.28 with KaririCode Devkit
 1.8.0 (`kcode.phar`, SHA-256
 `ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
 tools locked in `devkit.lock`. The component version is 5.0.0, released
@@ -20,7 +20,7 @@ from this revision.
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 216 methods within the §13 budgets of the Specification 4.6.0; 5 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 43 file(s) in 67 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 43 file(s) in 52 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Unit tests | `composer test` | every suite passes; failOn* set | 331 tests, 1905 assertions | pass |
 | Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 98%, mutation code coverage 100%, 16 escaped | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
@@ -31,7 +31,7 @@ PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty
 
 ## Reproduction
 
-CI repeats every row above on each push to `main` ([run 49954924207](https://github.com/KaririCode-PHP/router/actions/runs/49954924207)).
+CI repeats every row above on each push to `main` ([run 49969003938](https://github.com/KaririCode-PHP/router/actions/runs/49969003938)).
 
 ## Not automated
 
