@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Tests\Unit\Matcher;
+namespace KaririCode\Router\Tests\Unit\Core\Matcher;
 
+use KaririCode\Router\Core\Matcher\CompositeRouteMatcher;
+use KaririCode\Router\Core\Matcher\RegexMatcher;
+use KaririCode\Router\Core\Matcher\StaticMatcher;
 use KaririCode\Router\Core\RouteEntry;
-use KaririCode\Router\Matcher\CompositeRouteMatcher;
-use KaririCode\Router\Matcher\RegexMatcher;
-use KaririCode\Router\Matcher\StaticMatcher;
 use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

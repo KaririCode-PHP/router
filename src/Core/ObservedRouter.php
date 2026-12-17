@@ -52,15 +52,15 @@ final readonly class ObservedRouter implements Router
         $started = self::now();
 
         try {
-            $result = $this->router->match($method, $uri, $context);
+            $result = $this->router->match(method: $method, uri: $uri, context: $context);
         } catch (RouteNotFoundException|MethodNotAllowedException $failure) {
-            $this->observer->routeMissed($method, $failure, self::since($started));
+            $this->observer->routeMissed(method: $method, failure: $failure, durationNs: self::since($started));
 
             throw $failure;
         }
 
         if ($result->isFallback) {
-            $this->observer->routeMissed($method, RouteNotFoundException::forRequest(), self::since($started));
+            $this->observer->routeMissed(method: $method, failure: RouteNotFoundException::forRequest(), durationNs: self::since($started));
 
             return $result;
         }

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Tests\Unit\Generator;
+namespace KaririCode\Router\Tests\Unit\Core\Generator;
 
+use KaririCode\Router\Core\Generator\RouteUrlGenerator;
 use KaririCode\Router\Core\RouteRegistry;
 use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Exception\RouterCode;
 use KaririCode\Router\Exception\UrlGenerationException;
-use KaririCode\Router\Generator\RouteUrlGenerator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;

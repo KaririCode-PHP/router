@@ -39,18 +39,18 @@ final class RouteCacheException extends RuntimeException
     public static function directoryUnavailable(string $directory, ?Throwable $previous = null): self
     {
         return new self(
-            RouterCode::CacheDirectoryUnavailable,
-            sprintf('The route cache directory %s does not exist and cannot be created.', self::quote($directory)),
-            $previous,
+            errorCode: RouterCode::CacheDirectoryUnavailable,
+            message: sprintf('The route cache directory %s does not exist and cannot be created.', self::quote($directory)),
+            previous: $previous,
         );
     }
 
     public static function writeFailed(string $location, ?Throwable $previous = null): self
     {
         return new self(
-            RouterCode::CacheWriteFailed,
-            sprintf('The route cache at %s could not be written.', self::quote($location)),
-            $previous,
+            errorCode: RouterCode::CacheWriteFailed,
+            message: sprintf('The route cache at %s could not be written.', self::quote($location)),
+            previous: $previous,
         );
     }
 }

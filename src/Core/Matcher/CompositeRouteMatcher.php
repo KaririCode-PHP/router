@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Matcher;
+namespace KaririCode\Router\Core\Matcher;
 
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Core\MatchResult;
@@ -50,7 +50,7 @@ final readonly class CompositeRouteMatcher implements RouteMatcher
     #[\Override]
     public function match(string $method, string $uri, MatchContext $context = new MatchContext()): ?MatchResult
     {
-        return $this->staticMatcher->match($method, $uri, $context) ?? $this->regexMatcher->match($method, $uri, $context);
+        return $this->staticMatcher->match(method: $method, uri: $uri, context: $context) ?? $this->regexMatcher->match(method: $method, uri: $uri, context: $context);
     }
 
     #[\Override]

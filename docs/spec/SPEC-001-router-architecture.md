@@ -88,16 +88,16 @@ src/ holds 43 types; the conformance suite checks the count.
 | Namespace | Types |
 |---|---|
 | Attribute | Controller, Route |
-| Cache | PhpFileStore |
 | Contract | MatchObserver, Middleware, RequestNormalizer, RouteCacheStore, RouteMatcher, Router, UrlGenerator |
 | Core | ArrayRouteLoader, AttributeRouteLoader, MatchResult, MatchStatistics, NormalizedRequest, ObservedRouter, RouteEntry, RouteGroup, RouteRegistry |
+| Core\Cache | PhpFileStore |
+| Core\Generator | RouteUrlGenerator |
+| Core\Matcher | CachedMatcher, CompositeRouteMatcher, RegexMatcher, StaticMatcher |
+| Core\Middleware | MiddlewarePipeline |
 | Enum | HttpMethod (deprecated), RouteParameterType, TrailingSlashPolicy |
 | Event | RouteMatched, RouteMissed |
 | Exception | MethodNotAllowedException, RouteCacheException, RouteCompilationException, RouteFileException, RouteNotFoundException, RouterCode, UrlGenerationException |
-| Generator | RouteUrlGenerator |
 | Integration | EventDispatcherBridge (PSR-14), SimpleCacheStore (PSR-16) |
-| Matcher | CachedMatcher, CompositeRouteMatcher, RegexMatcher, StaticMatcher |
-| Middleware | MiddlewarePipeline |
 | ValueObject | HostPattern, MatchContext, RouteParameters, RoutePattern |
 
 ---

@@ -51,6 +51,6 @@ final readonly class EventDispatcherBridge implements MatchObserver
     #[\Override]
     public function routeMissed(string $method, RouteNotFoundException|MethodNotAllowedException $failure, int $durationNs): void
     {
-        $this->dispatcher->dispatch(new RouteMissed($method, $failure, $durationNs));
+        $this->dispatcher->dispatch(new RouteMissed(method: $method, failure: $failure, durationNs: $durationNs));
     }
 }

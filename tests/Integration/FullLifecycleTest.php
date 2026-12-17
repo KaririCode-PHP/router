@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Tests\Integration;
 
-use KaririCode\Router\Cache\PhpFileStore;
 use KaririCode\Router\Core\ArrayRouteLoader;
 use KaririCode\Router\Core\AttributeRouteLoader;
+use KaririCode\Router\Core\Cache\PhpFileStore;
+use KaririCode\Router\Core\Generator\RouteUrlGenerator;
+use KaririCode\Router\Core\Matcher\CachedMatcher;
+use KaririCode\Router\Core\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Core\MatchStatistics;
+use KaririCode\Router\Core\Middleware\MiddlewarePipeline;
 use KaririCode\Router\Core\ObservedRouter;
 use KaririCode\Router\Core\RouteGroup;
 use KaririCode\Router\Core\RouteRegistry;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteNotFoundException;
-use KaririCode\Router\Generator\RouteUrlGenerator;
-use KaririCode\Router\Matcher\CachedMatcher;
-use KaririCode\Router\Matcher\CompositeRouteMatcher;
-use KaririCode\Router\Middleware\MiddlewarePipeline;
 use KaririCode\Router\Tests\Fixture\Controller\UserController;
 use KaririCode\Router\Tests\Fixture\TraceMiddleware;
 use KaririCode\Router\ValueObject\MatchContext;

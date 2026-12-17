@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Tests\Integration;
 
-use KaririCode\Router\Cache\PhpFileStore;
+use KaririCode\Router\Core\Cache\PhpFileStore;
 use KaririCode\Router\Exception\RouteCacheException;
 use KaririCode\Router\Exception\RouterCode;
 use PHPUnit\Framework\Attributes\CoversClass;

@@ -1,5 +1,18 @@
 # Upgrading
 
+## From 4.x to 5.0
+
+5.0 moves the folders of `src/` to the project structure of the
+KaririCode Specification (§31). The classes keep their names and their
+behaviour; only the imports change:
+
+| 4.x | 5.0 |
+|---|---|
+| `KaririCode\Router\Cache\` | `KaririCode\Router\Core\Cache\` |
+| `KaririCode\Router\Generator\` | `KaririCode\Router\Core\Generator\` |
+| `KaririCode\Router\Matcher\` | `KaririCode\Router\Core\Matcher\` |
+| `KaririCode\Router\Middleware\` | `KaririCode\Router\Core\Middleware\` |
+
 ## From 4.1 to 4.2
 
 4.2 adds features; code that calls the router needs no change. Four things can need one:

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Matcher;
+namespace KaririCode\Router\Core\Matcher;
 
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Core\MatchResult;
@@ -101,7 +101,7 @@ final class RegexMatcher implements RouteMatcher
             if ($host !== null && $hit !== null) {
                 $route = $chunk['routes'][$hit[0]];
 
-                return new MatchResult($route, [...$route->parametersFrom($hit[1]), ...$host], $route->middleware);
+                return new MatchResult(route: $route, rawParameters: [...$route->parametersFrom($hit[1]), ...$host], middleware: $route->middleware);
             }
         }
 
@@ -130,7 +130,7 @@ final class RegexMatcher implements RouteMatcher
         $allowed = [];
 
         foreach ($this->compiled() as $method => $chunks) {
-            if (array_any($chunks, static fn(array $chunk): bool => self::serves($chunk, $uri, $context))) {
+            if (array_any($chunks, static fn(array $chunk): bool => self::serves(chunk: $chunk, uri: $uri, context: $context))) {
                 $allowed[] = $method;
             }
         }

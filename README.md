@@ -50,8 +50,8 @@ composer require kariricode/router
 ## Usage
 
 ```php
+use KaririCode\Router\Core\Generator\RouteUrlGenerator;
 use KaririCode\Router\Core\RouteRegistry;
-use KaririCode\Router\Generator\RouteUrlGenerator;
 
 $router = new RouteRegistry();
 $router->get('/users', [UserController::class, 'index'], 'users.index')
@@ -178,8 +178,8 @@ A route bound to a host or a scheme matches only when the request arrived on the
 
 ```php
 // illustrative — $request comes from your application or an earlier example
-use KaririCode\Router\ValueObject\MatchContext;
 use KaririCode\Router\Core\RouteGroup;
+use KaririCode\Router\ValueObject\MatchContext;
 
 $router->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
     $tenant->get('/dashboard', 'Dashboard', 'dashboard');
@@ -200,8 +200,8 @@ $result->parameters->get('tenant'); // 'acme' for https://acme.app.com/dashboard
 ## Trailing slashes and the fallback route
 
 ```php
-use KaririCode\Router\Enum\TrailingSlashPolicy;
 use KaririCode\Router\Core\RouteRegistry;
+use KaririCode\Router\Enum\TrailingSlashPolicy;
 
 $router = new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect);
 $router->get('/users', 'UserIndex');
@@ -223,7 +223,7 @@ The fallback answers any miss that is not a 405, after the redirect; `MethodNotA
 
 ```php
 // illustrative — needs the setup of your application
-use KaririCode\Router\Generator\RouteUrlGenerator;
+use KaririCode\Router\Core\Generator\RouteUrlGenerator;
 
 $generator = new RouteUrlGenerator($router);
 $generator->generate('users.show', ['id' => 42, 'tab' => 'posts']);   // '/users/42?tab=posts'
@@ -240,9 +240,9 @@ Optional parts are written down to the deepest one holding a parameter given wit
 
 ```php
 // illustrative — reads files or directories of your application
-use KaririCode\Router\Cache\PhpFileStore;
-use KaririCode\Router\Matcher\CachedMatcher;
-use KaririCode\Router\Matcher\CompositeRouteMatcher;
+use KaririCode\Router\Core\Cache\PhpFileStore;
+use KaririCode\Router\Core\Matcher\CachedMatcher;
+use KaririCode\Router\Core\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Core\RouteRegistry;
 
 $matcher = new CachedMatcher(new CompositeRouteMatcher(), new PhpFileStore(__DIR__ . '/var/cache/routes.php'));
@@ -278,7 +278,7 @@ Observers get the method, the result or the failure and the duration, never the 
 
 ```php
 // illustrative — $middlewareInstances comes from your application or an earlier example
-use KaririCode\Router\Middleware\MiddlewarePipeline;
+use KaririCode\Router\Core\Middleware\MiddlewarePipeline;
 
 $response = (new MiddlewarePipeline())->execute($middlewareInstances, $handler, $context);
 ```
@@ -321,16 +321,16 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 43 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 43 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
 The quality toolchain is installed by [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) at the versions `devkit.php` pins, and runs with the configs at the root of this repository.
 
 ```bash
-# kcode 1.3.1, checked against its published SHA-256
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar
-echo "1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f  kcode.phar" | sha256sum -c -
+# kcode 1.8.0, checked against its published SHA-256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.8.0/kcode.phar
+echo "ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d  kcode.phar" | sha256sum -c -
 sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 
 composer install   # runtime: kariricode/exception, kariricode/contract
@@ -355,7 +355,7 @@ composer security  # audit of the runtime and the toolchain, secret scan
 - [QD-V460-COMPLIANCE: kariricode/router](docs/quality/QD-V460-COMPLIANCE.md)
 - [Quality report against Spec V4.3.3](docs/quality/QD-V433-COMPLIANCE.md)
 - ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md)
-- [Upgrading from 4.1 and from the 4.0 code](UPGRADE.md)
+- [Upgrading to 5.0, from 4.1 and from the 4.0 code](UPGRADE.md)
 
 ## Security
 

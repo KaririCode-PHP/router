@@ -115,8 +115,8 @@ final readonly class RoutePattern
         $this->parameterTypes = $types;
         $this->parameterNames = array_keys($patterns);
         $this->optionalParameters = self::optionalNames($levels);
-        $this->regex = '#\\A' . self::compile($levels, $patterns, true) . '\\z#u';
-        $this->fragment = self::compile($levels, $patterns, false);
+        $this->regex = '#\\A' . self::compile(levels: $levels, patterns: $patterns, named: true) . '\\z#u';
+        $this->fragment = self::compile(levels: $levels, patterns: $patterns, named: false);
         $this->isStatic = $patterns === [] && count($levels) === 1;
     }
 
@@ -190,7 +190,7 @@ final readonly class RoutePattern
             }
 
             if ($kind === 'placeholder') {
-                [$name, $pattern, $type] = self::placeholder($raw, $text, $spans);
+                [$name, $pattern, $type] = self::placeholder(raw: $raw, placeholder: $text, seen: $spans);
                 $current[] = ['parameter', $name];
                 $spans[$name] = [$offset, strlen($text)];
                 $patterns[$name] = $pattern;
@@ -201,11 +201,11 @@ final readonly class RoutePattern
             } elseif ($kind === 'close') {
                 $closed = $closed < count($levels) ? $closed + 1 : throw RouteCompilationException::invalidPattern($raw, 'a "]" has no "[" to close');
             } else {
-                $current[] = ['literal', self::literal($raw, $kind, $text)];
+                $current[] = ['literal', self::literal(raw: $raw, kind: $kind, text: $text)];
             }
         }
 
-        return [self::closedLevels($raw, [...$levels, $current], $closed), $spans, $patterns, $types];
+        return [self::closedLevels(raw: $raw, levels: [...$levels, $current], closed: $closed), $spans, $patterns, $types];
     }
 
     /**
@@ -268,7 +268,7 @@ final readonly class RoutePattern
 
         $constraint = $match[2] ?? 'string';
         if (preg_match(self::EXPRESSION, $constraint, $expression) === 1) {
-            return [$name, self::expression($raw, $name, $expression[1]), null];
+            return [$name, self::expression(raw: $raw, name: $name, expression: $expression[1]), null];
         }
 
         $type = RouteParameterType::tryFromString($constraint)
@@ -288,7 +288,7 @@ final readonly class RoutePattern
             default => null,
         };
 
-        return $problem === null ? $expression : throw RouteCompilationException::invalidConstraint($raw, $name, $problem);
+        return $problem === null ? $expression : throw RouteCompilationException::invalidConstraint(pattern: $raw, subject: $name, problem: $problem);
     }
 
     /**

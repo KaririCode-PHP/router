@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Tests\Unit\Core;
 
+use KaririCode\Router\Core\Matcher\StaticMatcher;
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Core\RouteGroup;
 use KaririCode\Router\Core\RouteRegistry;
@@ -12,7 +13,6 @@ use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Exception\RouterCode;
-use KaririCode\Router\Matcher\StaticMatcher;
 use KaririCode\Router\ValueObject\MatchContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
