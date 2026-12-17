@@ -73,7 +73,7 @@ final readonly class AttributeRouteLoader
             }
 
             foreach ($method->getAttributes(Route::class) as $attribute) {
-                $routes[] = self::entry($class, $method->getName(), $controller, $attribute->newInstance());
+                $routes[] = self::entry(class: $class, method: $method->getName(), controller: $controller, route: $attribute->newInstance());
             }
         }
 

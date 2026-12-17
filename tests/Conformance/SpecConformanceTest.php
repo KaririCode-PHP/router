@@ -247,7 +247,7 @@ final class SpecConformanceTest extends TestCase
             }
 
             self::assertGreaterThan(0, $factories, $type->getName());
-            self::assertSame(0, preg_match('/new self\(\s*+(?!RouterCode::)/', $source), $type->getName() . ': every code is a RouterCode case');
+            self::assertSame(0, preg_match('/new self\(\s*+(?!(?:errorCode:\s*+)?RouterCode::)/', $source), $type->getName() . ': every code is a RouterCode case');
             self::assertFalse(self::interpolates($source), $type->getName() . ': no interpolated values; identifiers go through quote() (E-047)');
         }
     }
@@ -342,7 +342,7 @@ final class SpecConformanceTest extends TestCase
                     $found[] = $relative . ': ' . $token[1];
                 }
 
-                if (is_array($token) && $token[0] === T_STRING && in_array(strtolower($token[1]), ['var_dump', 'print_r', 'var_export', 'error_log'], true) && $relative !== 'Cache/PhpFileStore.php') {
+                if (is_array($token) && $token[0] === T_STRING && in_array(strtolower($token[1]), ['var_dump', 'print_r', 'var_export', 'error_log'], true) && $relative !== 'Core/Cache/PhpFileStore.php') {
                     $found[] = $relative . ': ' . $token[1];
                 }
             }

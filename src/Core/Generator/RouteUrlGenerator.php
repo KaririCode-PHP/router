@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Generator;
+namespace KaririCode\Router\Core\Generator;
 
 use KaririCode\Router\Contract\UrlGenerator;
 use KaririCode\Router\Core\RouteEntry;
@@ -71,7 +71,7 @@ final readonly class RouteUrlGenerator implements UrlGenerator
         $path = '';
         foreach ($levels as $tokens) {
             foreach ($tokens as [$kind, $text]) {
-                $path .= $kind === 'literal' ? $text : self::segment($route, $routeName, $text, $parameters);
+                $path .= $kind === 'literal' ? $text : self::segment(route: $route, routeName: $routeName, name: $text, parameters: $parameters);
             }
         }
 

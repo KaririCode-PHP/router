@@ -7,11 +7,11 @@ namespace KaririCode\Router\Core;
 use Closure;
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Contract\Router;
+use KaririCode\Router\Core\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Enum\TrailingSlashPolicy;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouteNotFoundException;
-use KaririCode\Router\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\ValueObject\MatchContext;
 
 /**
@@ -108,7 +108,7 @@ final class RouteRegistry implements Router
         ?string $host = null,
         ?string $scheme = null,
     ): self {
-        $this->addRoute(new RouteEntry($methods, $pattern, $handler, $name, $middleware, $defaults, $metadata, $host, $scheme));
+        $this->addRoute(new RouteEntry(methods: $methods, pattern: $pattern, handler: $handler, name: $name, middleware: $middleware, defaults: $defaults, metadata: $metadata, host: $host, scheme: $scheme));
 
         return $this;
     }
@@ -121,7 +121,7 @@ final class RouteRegistry implements Router
      */
     public function get(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->route(['GET', 'HEAD'], $pattern, $handler, $name, $middleware);
+        return $this->route(methods: ['GET', 'HEAD'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -130,7 +130,7 @@ final class RouteRegistry implements Router
      */
     public function post(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->route(['POST'], $pattern, $handler, $name, $middleware);
+        return $this->route(methods: ['POST'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -139,7 +139,7 @@ final class RouteRegistry implements Router
      */
     public function put(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->route(['PUT'], $pattern, $handler, $name, $middleware);
+        return $this->route(methods: ['PUT'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -148,7 +148,7 @@ final class RouteRegistry implements Router
      */
     public function patch(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->route(['PATCH'], $pattern, $handler, $name, $middleware);
+        return $this->route(methods: ['PATCH'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -157,7 +157,7 @@ final class RouteRegistry implements Router
      */
     public function delete(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->route(['DELETE'], $pattern, $handler, $name, $middleware);
+        return $this->route(methods: ['DELETE'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -169,7 +169,7 @@ final class RouteRegistry implements Router
      */
     public function group(string $prefix, callable $define, array $middleware = [], ?string $namePrefix = null): self
     {
-        $group = new RouteGroup($prefix, $middleware, $namePrefix);
+        $group = new RouteGroup(prefix: $prefix, middleware: $middleware, namePrefix: $namePrefix);
         $define($group);
 
         foreach ($group->resolve() as $route) {
@@ -208,7 +208,7 @@ final class RouteRegistry implements Router
      */
     public function fallback(string|array|Closure $handler, array $middleware = []): self
     {
-        $this->fallback = new RouteEntry(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], '/', $handler, middleware: $middleware);
+        $this->fallback = new RouteEntry(methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], pattern: '/', handler: $handler, middleware: $middleware);
 
         return $this;
     }
@@ -237,7 +237,7 @@ final class RouteRegistry implements Router
     public function match(string $method, string $uri, MatchContext $context = new MatchContext()): MatchResult
     {
         $path = $this->pathOf($uri);
-        $result = $this->matcher->match($method, $path, $context);
+        $result = $this->matcher->match(method: $method, uri: $path, context: $context);
 
         if ($result !== null) {
             return $result;
@@ -249,7 +249,7 @@ final class RouteRegistry implements Router
             throw MethodNotAllowedException::allowing($allowed);
         }
 
-        return $this->redirect($method, $path, $context)
+        return $this->redirect(method: $method, path: $path, context: $context)
             ?? $this->fallbackResult()
             ?? throw RouteNotFoundException::forRequest();
     }
@@ -308,14 +308,14 @@ final class RouteRegistry implements Router
         }
 
         $target = str_ends_with($path, '/') ? rtrim($path, '/') : $path . '/';
-        $result = $this->matcher->match($method, $target, $context);
+        $result = $this->matcher->match(method: $method, uri: $target, context: $context);
 
-        return $result === null ? null : new MatchResult($result->route, $result->parameters->all(), $result->middleware, redirectTo: $target);
+        return $result === null ? null : new MatchResult(route: $result->route, rawParameters: $result->parameters->all(), middleware: $result->middleware, redirectTo: $target);
     }
 
     private function fallbackResult(): ?MatchResult
     {
-        return $this->fallback === null ? null : new MatchResult($this->fallback, [], $this->fallback->middleware, isFallback: true);
+        return $this->fallback === null ? null : new MatchResult(route: $this->fallback, rawParameters: [], middleware: $this->fallback->middleware, isFallback: true);
     }
 
     /** The key that makes a method, pattern, host and scheme one route: hosts compare without case (RFC 4343). */

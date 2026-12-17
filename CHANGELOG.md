@@ -6,6 +6,40 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [5.0.0] — 2026-12-16
+
+The folders of `src/` follow the project structure of the KaririCode
+Specification (§31). No behaviour changes: the moved classes keep their
+names and their code, and only their namespaces change.
+[UPGRADE.md](UPGRADE.md) maps them.
+
+### Changed
+
+- **Breaking:** only the roles of §31 stay at the top of `src/`
+  (`Contract`, `ValueObject`, `Core`, `Configuration`, `Exception`,
+  `Event`, `Integration`, `Provider`, plus `Enum` and `Attribute`); the
+  other folders move under `Core/`, `Bridge` becomes `Integration` and a
+  role in the plural takes the singular. Update the imports:
+
+  | 4.x | 5.0 |
+  |---|---|
+  | `KaririCode\Router\Cache\` | `KaririCode\Router\Core\Cache\` |
+  | `KaririCode\Router\Generator\` | `KaririCode\Router\Core\Generator\` |
+  | `KaririCode\Router\Matcher\` | `KaririCode\Router\Core\Matcher\` |
+  | `KaririCode\Router\Middleware\` | `KaririCode\Router\Core\Middleware\` |
+
+- The tests mirror the new folders, and `tests/` keeps only the three
+  suites of §31 with the prelude of the examples and the fixtures and
+  support they share.
+- Every method call, static call and `new` with three or more arguments
+  in `src/` names them (§30): 60 calls.
+
+### Added
+
+- `tests/Conformance/ProjectStructureTest.php` keeps the folders of
+  `src/` and `tests/` to §31, and `NamedArgumentsTest.php` keeps the calls
+  to §30, on every run.
+
 ## [4.2.1] — 2026-12-16
 
 Declares KaririCode Specification 4.6.0. Nothing in the public API is

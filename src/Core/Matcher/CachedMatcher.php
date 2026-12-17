@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Matcher;
+namespace KaririCode\Router\Core\Matcher;
 
 use Closure;
 use KaririCode\Router\Contract\RouteCacheStore;
@@ -83,7 +83,7 @@ final class CachedMatcher implements RouteMatcher
     {
         $table = $this->table();
 
-        return $table === null ? $this->inner->match($method, $uri, $context) : self::matchTable($table, strtoupper($method), $uri, $context);
+        return $table === null ? $this->inner->match(method: $method, uri: $uri, context: $context) : self::matchTable(table: $table, method: strtoupper($method), uri: $uri, context: $context);
     }
 
     #[\Override]
@@ -98,7 +98,7 @@ final class CachedMatcher implements RouteMatcher
     {
         $table = $this->table();
 
-        return $table === null ? $this->inner->allowedMethods($uri, $context) : self::allowedFromTable($table, $uri, $context);
+        return $table === null ? $this->inner->allowedMethods($uri, $context) : self::allowedFromTable(table: $table, uri: $uri, context: $context);
     }
 
     /**
@@ -289,7 +289,7 @@ final class CachedMatcher implements RouteMatcher
     private static function matchTable(array $table, string $method, string $uri, MatchContext $context): ?MatchResult
     {
         return self::matchStatic($table['static'][$uri][$method] ?? [], $context)
-            ?? self::matchDynamic($table['dynamic'][$method] ?? [], $uri, $context);
+            ?? self::matchDynamic(chunks: $table['dynamic'][$method] ?? [], uri: $uri, context: $context);
     }
 
     /**
@@ -303,7 +303,7 @@ final class CachedMatcher implements RouteMatcher
             if ($host !== null) {
                 $route = self::restore($data);
 
-                return new MatchResult($route, [...$route->defaults, ...$host], $route->middleware);
+                return new MatchResult(route: $route, rawParameters: [...$route->defaults, ...$host], middleware: $route->middleware);
             }
         }
 
@@ -322,7 +322,7 @@ final class CachedMatcher implements RouteMatcher
             if ($host !== null && $hit !== null) {
                 $route = self::restore($chunk['routes'][$hit[0]]);
 
-                return new MatchResult($route, [...$route->parametersFrom($hit[1]), ...$host], $route->middleware);
+                return new MatchResult(route: $route, rawParameters: [...$route->parametersFrom($hit[1]), ...$host], middleware: $route->middleware);
             }
         }
 

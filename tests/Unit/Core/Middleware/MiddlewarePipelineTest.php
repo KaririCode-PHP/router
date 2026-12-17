@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Tests\Unit\Middleware;
+namespace KaririCode\Router\Tests\Unit\Core\Middleware;
 
-use KaririCode\Router\Middleware\MiddlewarePipeline;
+use KaririCode\Router\Core\Middleware\MiddlewarePipeline;
 use KaririCode\Router\Tests\Fixture\TraceMiddleware;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

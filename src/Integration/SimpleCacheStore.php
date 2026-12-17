@@ -67,7 +67,7 @@ final readonly class SimpleCacheStore implements RouteCacheStore
     #[\Override]
     public function save(array $table): void
     {
-        if (!$this->cache->set($this->key, $table, $this->ttl)) {
+        if (!$this->cache->set(key: $this->key, value: $table, ttl: $this->ttl)) {
             throw RouteCacheException::writeFailed('PSR-16 key ' . $this->key);
         }
     }

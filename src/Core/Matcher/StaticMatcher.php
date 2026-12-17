@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Matcher;
+namespace KaririCode\Router\Core\Matcher;
 
 use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Core\MatchResult;
@@ -51,7 +51,7 @@ final class StaticMatcher implements RouteMatcher
             $host = $context->hostParameters($route->hostPattern, $route->scheme);
 
             if ($host !== null) {
-                return new MatchResult($route, [...$route->defaults, ...$host], $route->middleware);
+                return new MatchResult(route: $route, rawParameters: [...$route->defaults, ...$host], middleware: $route->middleware);
             }
         }
 

@@ -128,7 +128,7 @@ final readonly class ArrayRouteLoader
             throw RouteFileException::invalidDefinition($position, 'a group has a string "group", a "routes" array and an optional string "name_prefix"');
         }
 
-        $middleware = self::strings($definition['middleware'] ?? [], $position, 'middleware');
+        $middleware = self::strings(value: $definition['middleware'] ?? [], position: $position, key: 'middleware');
         [$host, $scheme] = self::binding($definition, $position);
 
         return array_map(
@@ -154,7 +154,7 @@ final readonly class ArrayRouteLoader
             pattern: $pattern,
             handler: $handler,
             name: $name,
-            middleware: self::strings($definition['middleware'] ?? [], $position, 'middleware'),
+            middleware: self::strings(value: $definition['middleware'] ?? [], position: $position, key: 'middleware'),
             defaults: self::stringMap($definition['defaults'] ?? [], $position),
             host: $host,
             scheme: $scheme,
@@ -170,7 +170,7 @@ final readonly class ArrayRouteLoader
      */
     private static function binding(array $definition, string $position): array
     {
-        return [self::text($definition['host'] ?? null, $position, 'host'), self::text($definition['scheme'] ?? null, $position, 'scheme')];
+        return [self::text(value: $definition['host'] ?? null, position: $position, key: 'host'), self::text(value: $definition['scheme'] ?? null, position: $position, key: 'scheme')];
     }
 
     private static function text(mixed $value, string $position, string $key): ?string
@@ -185,7 +185,7 @@ final readonly class ArrayRouteLoader
      */
     private static function routeFields(array $definition, string $position): array
     {
-        return self::fields($definition[1] ?? null, $definition[2] ?? null, $definition[3] ?? null)
+        return self::fields(pattern: $definition[1] ?? null, handler: $definition[2] ?? null, name: $definition[3] ?? null)
             ?? throw RouteFileException::invalidDefinition($position, 'a route is [methods, pattern, handler, name?] with a string pattern, a string, [class, method] or Closure handler and an optional string name');
     }
 
@@ -202,7 +202,7 @@ final readonly class ArrayRouteLoader
      */
     private static function methods(mixed $methods, string $position): array
     {
-        return is_string($methods) ? explode('|', $methods) : self::strings($methods, $position, 'methods');
+        return is_string($methods) ? explode('|', $methods) : self::strings(value: $methods, position: $position, key: 'methods');
     }
 
     /**

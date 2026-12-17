@@ -91,7 +91,7 @@ final readonly class RouteEntry
         public ?string $scheme = null,
     ) {
         $this->compiledPattern = new RoutePattern($pattern);
-        $this->hostPattern = self::hostOf($host, $scheme, $this->compiledPattern);
+        $this->hostPattern = self::hostOf(host: $host, scheme: $scheme, path: $this->compiledPattern);
         $this->methods = self::methodsOf($methods, $pattern);
 
         if (!self::isUsableHandler($handler)) {
@@ -210,7 +210,7 @@ final readonly class RouteEntry
     private static function hostOf(?string $host, ?string $scheme, RoutePattern $path): ?HostPattern
     {
         if ($scheme !== null && preg_match(self::SCHEME, $scheme) !== 1) {
-            throw RouteCompilationException::invalidConstraint($path->raw, 'scheme', 'a scheme is written as RFC 3986 defines it, in lowercase, such as https');
+            throw RouteCompilationException::invalidConstraint(pattern: $path->raw, subject: 'scheme', problem: 'a scheme is written as RFC 3986 defines it, in lowercase, such as https');
         }
 
         $compiled = $host === null ? null : new HostPattern($host);

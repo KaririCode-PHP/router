@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Cache;
+namespace KaririCode\Router\Core\Cache;
 
 use ErrorException;
 use KaririCode\Router\Contract\RouteCacheStore;
@@ -134,7 +134,7 @@ final readonly class PhpFileStore implements RouteCacheStore
     private static function guarded(callable $operation, callable $failure): void
     {
         set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
-            throw new ErrorException($message, 0, $severity, $file, $line);
+            throw new ErrorException(message: $message, code: 0, severity: $severity, filename: $file, line: $line);
         });
 
         try {

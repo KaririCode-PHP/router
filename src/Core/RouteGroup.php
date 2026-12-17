@@ -62,7 +62,7 @@ final class RouteGroup
      */
     public function get(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->map(['GET', 'HEAD'], $pattern, $handler, $name, $middleware);
+        return $this->map(methods: ['GET', 'HEAD'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -71,7 +71,7 @@ final class RouteGroup
      */
     public function post(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->map(['POST'], $pattern, $handler, $name, $middleware);
+        return $this->map(methods: ['POST'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -80,7 +80,7 @@ final class RouteGroup
      */
     public function put(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->map(['PUT'], $pattern, $handler, $name, $middleware);
+        return $this->map(methods: ['PUT'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -89,7 +89,7 @@ final class RouteGroup
      */
     public function patch(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->map(['PATCH'], $pattern, $handler, $name, $middleware);
+        return $this->map(methods: ['PATCH'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -98,7 +98,7 @@ final class RouteGroup
      */
     public function delete(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->map(['DELETE'], $pattern, $handler, $name, $middleware);
+        return $this->map(methods: ['DELETE'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -107,7 +107,7 @@ final class RouteGroup
      */
     public function options(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->map(['OPTIONS'], $pattern, $handler, $name, $middleware);
+        return $this->map(methods: ['OPTIONS'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -118,7 +118,7 @@ final class RouteGroup
      */
     public function any(string $pattern, string|array|Closure $handler, ?string $name = null, array $middleware = []): self
     {
-        return $this->map(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], $pattern, $handler, $name, $middleware);
+        return $this->map(methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], pattern: $pattern, handler: $handler, name: $name, middleware: $middleware);
     }
 
     /**
@@ -142,7 +142,7 @@ final class RouteGroup
         ?string $host = null,
         ?string $scheme = null,
     ): self {
-        $this->entries[] = new RouteEntry($methods, $pattern, $handler, $name, $middleware, $defaults, $metadata, $host, $scheme);
+        $this->entries[] = new RouteEntry(methods: $methods, pattern: $pattern, handler: $handler, name: $name, middleware: $middleware, defaults: $defaults, metadata: $metadata, host: $host, scheme: $scheme);
 
         return $this;
     }
@@ -155,7 +155,7 @@ final class RouteGroup
      */
     public function group(string $prefix, callable $define, array $middleware = [], ?string $namePrefix = null): self
     {
-        $child = new self($prefix, $middleware, $namePrefix);
+        $child = new self(prefix: $prefix, middleware: $middleware, namePrefix: $namePrefix);
         $define($child);
         $this->entries[] = $child;
 

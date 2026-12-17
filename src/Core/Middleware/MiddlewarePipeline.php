@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Router\Middleware;
+namespace KaririCode\Router\Core\Middleware;
 
 use KaririCode\Router\Contract\Middleware;
 
@@ -45,7 +45,7 @@ final readonly class MiddlewarePipeline
      */
     public function execute(array $middleware, callable $handler, array $context): mixed
     {
-        return $this->run($middleware, 0, $handler, $context);
+        return $this->run(middleware: $middleware, index: 0, handler: $handler, context: $context);
     }
 
     /**
@@ -63,6 +63,6 @@ final readonly class MiddlewarePipeline
             return $handler($context);
         }
 
-        return $layer->handle($context, fn(array $inner): mixed => $this->run($middleware, $index + 1, $handler, $inner));
+        return $layer->handle($context, fn(array $inner): mixed => $this->run(middleware: $middleware, index: $index + 1, handler: $handler, context: $inner));
     }
 }
