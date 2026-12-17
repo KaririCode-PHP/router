@@ -18,8 +18,7 @@ names and their code, and only their namespaces change.
 - **Breaking:** only the roles of §31 stay at the top of `src/`
   (`Contract`, `ValueObject`, `Core`, `Configuration`, `Exception`,
   `Event`, `Integration`, `Provider`, plus `Enum` and `Attribute`); the
-  other folders move under `Core/`, `Bridge` becomes `Integration` and a
-  role in the plural takes the singular. Update the imports:
+  folders of the domain move under `Core/`. Update the imports:
 
   | 4.x | 5.0 |
   |---|---|
@@ -28,11 +27,11 @@ names and their code, and only their namespaces change.
   | `KaririCode\Router\Matcher\` | `KaririCode\Router\Core\Matcher\` |
   | `KaririCode\Router\Middleware\` | `KaririCode\Router\Core\Middleware\` |
 
-- The tests mirror the new folders, and `tests/` keeps only the three
-  suites of §31 with the prelude of the examples and the fixtures and
-  support they share.
+- The tests mirror the new folders.
 - Every method call, static call and `new` with three or more arguments
   in `src/` names them (§30): 60 calls.
+- The lock moves to kariricode/contract 2.16.0 and kariricode/exception
+  2.1.9.
 
 ### Added
 
