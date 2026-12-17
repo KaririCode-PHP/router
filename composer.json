@@ -55,7 +55,7 @@
             "error-code-range": "RO 5000–5099"
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "5.x-dev"
         }
     },
     "config": {
