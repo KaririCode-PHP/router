@@ -21,4 +21,14 @@ return [
         'psr/event-dispatcher' => '1.0.0',
         'psr/simple-cache' => '3.0.0',
     ],
+    // §13.4 (E-078): instruction counts of the request path, against the
+    // committed baseline, within 1%.
+    'performance' => [
+        'benchmarks' => [
+            'router-match' => ['script' => 'tools/quality/lane-match.php'],
+        ],
+        'modes' => ['opcache', 'jit'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'tools/quality/devkit-instructions.json',
+    ],
 ];

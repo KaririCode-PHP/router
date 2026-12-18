@@ -7,50 +7,58 @@ namespace KaririCode\Router\Exception;
 use KaririCode\Exception\NotFoundException;
 
 /**
- * The request path exists, but no route on it accepts the request method
- * (5011). It carries the methods the path does accept, which an HTTP edge
- * sends in the Allow header of its 405 response. It stays in the NotFound
- * family: an edge that does not know this class answers 404, which is
- * still true for that method.
+ * The request path exists, but no route on it accepts the request method.
+ * It carries the methods the path accepts, which an HTTP edge sends in the
+ * Allow header of its 405 response; an edge that does not know this class
+ * answers 404, which is still true for that method.
  *
- * Preconditions: allowedMethods is never empty; the matcher raises
- * RouteNotFoundException when no route has the path at all. The message
- * lists the accepted methods, which come from the route definitions, and
- * never the method the client sent (errata E-047).
+ * The message lists the accepted methods, which come from the route
+ * definitions, and never the method the client sent (E-047).
+ *
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-010): family NotFound, code 5011 (RouterCode::MethodNotAllowed). Its
+ * private constructor fixes the code; each named constructor states one
+ * rule and builds the failure itself, so getFile() and getLine() name the
+ * line that called it.
+ *
+ * Preconditions: built only by its named constructors; a message names
+ * identifiers the application chose and never a value a client sent
+ * (E-047).
  *
  * Thread-safety: an exception belongs to the call that threw it.
  *
  * Side effects: none.
  *
- * Example:
+ * Example: `$router->match('DELETE', '/users')` on a GET-only path throws
+ * allowing(['GET']).
  *
- *     try {
- *         $result = $router->match('DELETE', '/users');
- *     } catch (MethodNotAllowedException $e) {
- *         return $responses->methodNotAllowed(allow: implode(', ', $e->allowedMethods));
- *     }
- *
- * References: KaririCode Spec V4.3.3 §8.4; RFC 9110 §15.5.6 (405) and
- * §10.2.1 (Allow); ADR-007.
+ * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
+ * ADR-007, ADR-010.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.5.6
  *
  * @api
  */
-final class MethodNotAllowedException extends NotFoundException
+final class MethodNotAllowedException extends NotFoundException implements RouterException
 {
-    /** @var list<string> uppercase methods the path accepts, in registration order */
+    /**
+     * The uppercase methods the path accepts, in registration order.
+     *
+     * @var list<string>
+     */
     public private(set) array $allowedMethods = [];
+
+    private function __construct(string $message, ?\Throwable $previous = null)
+    {
+        parent::__construct(errorCode: RouterCode::MethodNotAllowed, message: $message, previous: $previous);
+    }
 
     /**
      * @param non-empty-list<string> $allowedMethods
      */
     public static function allowing(array $allowedMethods): self
     {
-        $failure = new self(
-            RouterCode::MethodNotAllowed,
-            sprintf('The request path does not accept the request method; it accepts %s.', implode(', ', $allowedMethods)),
-        );
+        $failure = new self(sprintf('The request path does not accept the request method; it accepts %s.', implode(', ', $allowedMethods)));
         $failure->allowedMethods = $allowedMethods;
 
         return $failure;

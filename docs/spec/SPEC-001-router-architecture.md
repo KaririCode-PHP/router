@@ -2,7 +2,7 @@
 
 ## Version
 
-4.2 — 2026-12-07. Adds optional parts and expressions (ADR-004), host and scheme bindings (ADR-005) and the trailing-slash policy with the fallback route (ADR-006) to the 4.1 text of 2026-11-27, which superseded the 4.0.0 text of 2026-03-01.
+6.0 — 2026-12-18. Gives each failure its own final class and each rule its own named constructor (ADR-010) and counts the instructions of matching (§10). 4.2 — 2026-12-07 added optional parts and expressions (ADR-004), host and scheme bindings (ADR-005) and the trailing-slash policy with the fallback route (ADR-006) to the 4.1 text of 2026-11-27, which superseded the 4.0.0 text of 2026-03-01.
 
 ## Abstract
 
@@ -79,11 +79,11 @@ The constructor takes the matcher and the `TrailingSlashPolicy` (§5.6). `fallba
 
 ### 2.5 Route files
 
-`ArrayRouteLoader::loadFile()` executes a PHP file that returns an array; `load()` takes the array. A route is `[methods, pattern, handler, name?]` with optional `middleware`, `defaults`, `host` and `scheme` keys; methods may be "GET|POST" or a list. A group is `['group' => prefix, 'routes' => [...]]` with optional `middleware`, `name_prefix`, `host` and `scheme`. The first entry of the wrong shape throws `RouteFileException` with its position.
+`ArrayRouteLoader::loadFile()` executes a PHP file that returns an array; `load()` takes the array. A route is `[methods, pattern, handler, name?]` with optional `middleware`, `defaults`, `host` and `scheme` keys; methods may be "GET|POST" or a list. A group is `['group' => prefix, 'routes' => [...]]` with optional `middleware`, `name_prefix`, `host` and `scheme`. The first entry of the wrong shape throws `InvalidRouteDefinitionException` (a `RouteFileException`) with its entry and its group.
 
 ### 2.6 Types
 
-src/ holds 43 types; the conformance suite checks the count.
+src/ holds 64 types; the conformance suite checks the count.
 
 | Namespace | Types |
 |---|---|
@@ -96,7 +96,7 @@ src/ holds 43 types; the conformance suite checks the count.
 | Core\Middleware | MiddlewarePipeline |
 | Enum | HttpMethod (deprecated), RouteParameterType, TrailingSlashPolicy |
 | Event | RouteMatched, RouteMissed |
-| Exception | MethodNotAllowedException, RouteCacheException, RouteCompilationException, RouteFileException, RouteNotFoundException, RouterCode, UrlGenerationException |
+| Exception | RouterCode; the interfaces RouterException, RouteCompilationException, RouteCacheException, RouteFileException, UrlGenerationException; the 22 failures of §7 |
 | Integration | EventDispatcherBridge (PSR-14), SimpleCacheStore (PSR-16) |
 | ValueObject | HostPattern, MatchContext, RouteParameters, RoutePattern |
 
@@ -178,10 +178,10 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 
 `RouteUrlGenerator::generate(name, parameters, query)`:
 
-1. finds the route by name, or throws `RouteNotFoundException::named()` (5021);
+1. finds the route by name, or throws `UnknownRouteNameException::named()` (5021);
 2. writes the required part of the pattern and each optional part down to the deepest one holding a parameter given with a value other than its default;
-3. replaces each placeholder it writes with the parameter, else the route default, else throws `UrlGenerationException` (5020);
-4. checks the value against the placeholder's type or expression (5022) and percent-encodes it segment by segment, so a value that may hold "/" keeps it;
+3. replaces each placeholder it writes with the parameter, else the route default, else throws `MissingRouteParameterException` (5020);
+4. checks the value against the placeholder's type or expression (`InvalidParameterValueException`, 5022) and percent-encodes it segment by segment, so a value that may hold "/" keeps it;
 5. appends the parameters the route names in neither its path nor its host, then `query`, as an RFC 3986 query string;
 6. prepends the base from `withBase()`; host parameters are the base's concern.
 
@@ -189,10 +189,34 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 
 ## 7. Errors
 
-Every exception extends a family base of kariricode/exception 2.0, carries a `RouterCode` in block 5000–5099 (prefix RO) and has a message that names the rule, never client data (ADR-007).
+Every failure is one final class on a family base of kariricode/exception 2.0: its private constructor fixes a `RouterCode` of block 5000–5099 (prefix RO), and each named constructor states one rule in a fixed text and builds the failure itself, so it reports the line that called it (ADR-007, ADR-010). A message names the rule and identifiers the application chose, never client data; what varies is typed data on the failure. `RouterException` takes every failure; the interfaces of the blocks take theirs.
 
-| Range | Stage | Exceptions |
-|---|---|---|
+| Code | Class | Block | Family | Named constructors |
+|---|---|---|---|---|
+| 5000 | `InvalidRoutePatternException` | `RouteCompilationException` | Configuration | `notRooted()`, `endsWithSlash()`, `optionalPartNotAtEnd()`, `unopenedBracket()`, `unclosedOptionalPart()`, `strayBrace()`, `malformedPlaceholder()` |
+| 5001 | `DuplicateRouteParameterException` | `RouteCompilationException` | Configuration | `named()` |
+| 5002 | `UnknownParameterTypeException` | `RouteCompilationException` | Configuration | `named()` |
+| 5003 | `InvalidRouteMethodException` | `RouteCompilationException` | Configuration | `forRoute()` |
+| 5004 | `InvalidRouteHandlerException` | `RouteCompilationException` | Configuration | `forRoute()` |
+| 5005 | `DuplicateRouteException` | `RouteCompilationException` | Configuration | `forMethod()` |
+| 5006 | `DuplicateRouteNameException` | `RouteCompilationException` | Configuration | `named()` |
+| 5007 | `InvalidRouteConstraintException` | `RouteCompilationException` | Configuration | `emptyExpression()`, `backtrackingVerb()`, `uncompilableExpression()`, `capturingGroup()`, `schemeNotLowercase()`, `hostMalformed()` |
+| 5008 | `UnknownRouteParameterException` | `RouteCompilationException` | Configuration | `named()` |
+| 5010 | `RouteNotFoundException` | — | NotFound | `forRequest()` |
+| 5011 | `MethodNotAllowedException` | — | NotFound | `allowing()` |
+| 5020 | `MissingRouteParameterException` | `UrlGenerationException` | Validation | `forRoute()` |
+| 5021 | `UnknownRouteNameException` | `UrlGenerationException` | NotFound | `named()` |
+| 5022 | `InvalidParameterValueException` | `UrlGenerationException` | Validation | `forRoute()` |
+| 5040 | `UncacheableRouteException` | `RouteCompilationException` | Configuration | `closureHandler()`, `metadataNotExportable()` |
+| 5041 | `UncacheableMatcherException` | `RouteCompilationException` | Configuration | `notComposite()` |
+| 5042 | `InvalidCacheKeyException` | `RouteCompilationException` | Configuration | `outsidePortableSet()` |
+| 5045 | `CacheDirectoryUnavailableException` | `RouteCacheException` | Runtime | `at()` |
+| 5046 | `CacheWriteFailedException` | `RouteCacheException` | Runtime | `toFile()`, `toCacheKey()` |
+| 5050 | `RouteFileMissingException` | `RouteFileException` | Configuration | `at()` |
+| 5051 | `RouteFileNotAnArrayException` | `RouteFileException` | Configuration | `at()` |
+| 5052 | `InvalidRouteDefinitionException` | `RouteFileException` | Configuration | `entryNotAnArray()`, `malformedGroup()`, `malformedRoute()`, `keyNotAString()`, `keyNotAListOfStrings()`, `defaultsNotStrings()` |
+
+---|---|---|
 | 5000–5008 | route definitions: pattern, methods, handler, duplicates, constraints | RouteCompilationException (Configuration) |
 | 5010–5011 | matching | RouteNotFoundException, MethodNotAllowedException (NotFound) |
 | 5020–5022 | URL generation | UrlGenerationException (Validation), RouteNotFoundException::named() (NotFound) |
@@ -224,6 +248,8 @@ Every exception extends a family base of kariricode/exception 2.0, carries a `Ro
 | registration | O(1) amortised; compiles the pattern and the host; invalidates the chunks |
 | chunk compilation | O(n), lazy, once per process (or never, with a cached table) |
 | URL generation | O(p) for p placeholders |
+
+The lane `router-match` (`tools/quality/lane-match.php`) counts what a request costs: 1,000 requests per pass against 120 routes (40 static, 60 with int, slug and uuid parameters, 20 in a group), one in ten for a path no route has and one in twenty for a method the path refuses. On PHP 8.4.28 a steady pass costs 24,650,440 instructions with OPcache and 19,870,396 with the JIT; `composer perf-cachegrind` checks both within 1% of `tools/quality/devkit-instructions.json` (Specification 4.8.1 §13.4).
 
 ---
 

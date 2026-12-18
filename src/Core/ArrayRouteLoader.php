@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Router\Core;
 
 use Closure;
+use KaririCode\Router\Exception\InvalidRouteDefinitionException;
 use KaririCode\Router\Exception\RouteFileException;
+use KaririCode\Router\Exception\RouteFileMissingException;
+use KaririCode\Router\Exception\RouteFileNotAnArrayException;
 
 /**
  * Builds routes from plain PHP arrays, usually a route file that returns
@@ -65,7 +68,7 @@ final readonly class ArrayRouteLoader
     public function loadFile(string $path): array
     {
         if (!is_file($path)) {
-            throw RouteFileException::missing($path);
+            throw RouteFileMissingException::at($path);
         }
 
         return $this->loadReturned(require $path, $path);
@@ -80,7 +83,7 @@ final readonly class ArrayRouteLoader
      */
     public function load(array $definitions): array
     {
-        return self::entries($definitions, 'the root');
+        return self::entries(definitions: $definitions, group: null);
     }
 
     /**
@@ -88,26 +91,29 @@ final readonly class ArrayRouteLoader
      */
     private function loadReturned(mixed $definitions, string $path): array
     {
-        return is_array($definitions) ? $this->load($definitions) : throw RouteFileException::notAnArray($path);
+        return is_array($definitions) ? $this->load($definitions) : throw RouteFileNotAnArrayException::at($path);
     }
 
     /**
      * @param array<array-key, mixed> $definitions
+     * @param ?string                  $group the prefix of the group that holds the entries, or null at the root
      *
      * @return list<RouteEntry>
      */
-    private static function entries(array $definitions, string $where): array
+    private static function entries(array $definitions, ?string $group): array
     {
         $routes = [];
 
         foreach (array_values($definitions) as $index => $definition) {
-            $position = sprintf('entry %d of %s', $index + 1, $where);
+            $entry = $index + 1;
 
             if (!is_array($definition)) {
-                throw RouteFileException::invalidDefinition($position, 'an entry is an array');
+                throw InvalidRouteDefinitionException::entryNotAnArray($entry, $group);
             }
 
-            array_push($routes, ...(array_key_exists('group', $definition) ? self::group($definition, $position) : [self::route($definition, $position)]));
+            array_push($routes, ...(array_key_exists('group', $definition)
+                ? self::group(definition: $definition, entry: $entry, group: $group)
+                : [self::route(definition: $definition, entry: $entry, group: $group)]));
         }
 
         return $routes;
@@ -118,18 +124,18 @@ final readonly class ArrayRouteLoader
      *
      * @return list<RouteEntry>
      */
-    private static function group(array $definition, string $position): array
+    private static function group(array $definition, int $entry, ?string $group): array
     {
         $prefix = $definition['group'];
         $routes = $definition['routes'] ?? null;
         $namePrefix = $definition['name_prefix'] ?? null;
 
         if (!is_string($prefix) || !is_array($routes) || ($namePrefix !== null && !is_string($namePrefix))) {
-            throw RouteFileException::invalidDefinition($position, 'a group has a string "group", a "routes" array and an optional string "name_prefix"');
+            throw InvalidRouteDefinitionException::malformedGroup($entry, $group);
         }
 
-        $middleware = self::strings(value: $definition['middleware'] ?? [], position: $position, key: 'middleware');
-        [$host, $scheme] = self::binding($definition, $position);
+        $middleware = self::strings(value: $definition['middleware'] ?? [], entry: $entry, group: $group, key: 'middleware');
+        [$host, $scheme] = self::binding(definition: $definition, entry: $entry, group: $group);
 
         return array_map(
             static function (RouteEntry $route) use ($prefix, $middleware, $namePrefix, $host, $scheme): RouteEntry {
@@ -137,25 +143,25 @@ final readonly class ArrayRouteLoader
 
                 return $namePrefix === null ? $route : $route->withNamePrefix($namePrefix);
             },
-            self::entries($routes, sprintf('group "%s"', $prefix)),
+            self::entries(definitions: $routes, group: $prefix),
         );
     }
 
     /**
      * @param array<array-key, mixed> $definition
      */
-    private static function route(array $definition, string $position): RouteEntry
+    private static function route(array $definition, int $entry, ?string $group): RouteEntry
     {
-        [$pattern, $handler, $name] = self::routeFields($definition, $position);
-        [$host, $scheme] = self::binding($definition, $position);
+        [$pattern, $handler, $name] = self::routeFields(definition: $definition, entry: $entry, group: $group);
+        [$host, $scheme] = self::binding(definition: $definition, entry: $entry, group: $group);
 
         return new RouteEntry(
-            methods: self::methods($definition[0] ?? null, $position),
+            methods: self::methods(methods: $definition[0] ?? null, entry: $entry, group: $group),
             pattern: $pattern,
             handler: $handler,
             name: $name,
-            middleware: self::strings(value: $definition['middleware'] ?? [], position: $position, key: 'middleware'),
-            defaults: self::stringMap($definition['defaults'] ?? [], $position),
+            middleware: self::strings(value: $definition['middleware'] ?? [], entry: $entry, group: $group, key: 'middleware'),
+            defaults: self::stringMap(value: $definition['defaults'] ?? [], entry: $entry, group: $group),
             host: $host,
             scheme: $scheme,
         );
@@ -168,14 +174,17 @@ final readonly class ArrayRouteLoader
      *
      * @return array{?string, ?string}
      */
-    private static function binding(array $definition, string $position): array
+    private static function binding(array $definition, int $entry, ?string $group): array
     {
-        return [self::text(value: $definition['host'] ?? null, position: $position, key: 'host'), self::text(value: $definition['scheme'] ?? null, position: $position, key: 'scheme')];
+        return [
+            self::text(value: $definition['host'] ?? null, entry: $entry, group: $group, key: 'host'),
+            self::text(value: $definition['scheme'] ?? null, entry: $entry, group: $group, key: 'scheme'),
+        ];
     }
 
-    private static function text(mixed $value, string $position, string $key): ?string
+    private static function text(mixed $value, int $entry, ?string $group, string $key): ?string
     {
-        return $value === null || is_string($value) ? $value : throw RouteFileException::invalidDefinition($position, sprintf('"%s" is a string', $key));
+        return $value === null || is_string($value) ? $value : throw InvalidRouteDefinitionException::keyNotAString(entry: $entry, group: $group, key: $key);
     }
 
     /**
@@ -183,10 +192,10 @@ final readonly class ArrayRouteLoader
      *
      * @return array{string, string|array{0: string, 1: string}|Closure, ?string}
      */
-    private static function routeFields(array $definition, string $position): array
+    private static function routeFields(array $definition, int $entry, ?string $group): array
     {
         return self::fields(pattern: $definition[1] ?? null, handler: $definition[2] ?? null, name: $definition[3] ?? null)
-            ?? throw RouteFileException::invalidDefinition($position, 'a route is [methods, pattern, handler, name?] with a string pattern, a string, [class, method] or Closure handler and an optional string name');
+            ?? throw InvalidRouteDefinitionException::malformedRoute($entry, $group);
     }
 
     /**
@@ -200,34 +209,34 @@ final readonly class ArrayRouteLoader
     /**
      * @return list<string>
      */
-    private static function methods(mixed $methods, string $position): array
+    private static function methods(mixed $methods, int $entry, ?string $group): array
     {
-        return is_string($methods) ? explode('|', $methods) : self::strings(value: $methods, position: $position, key: 'methods');
+        return is_string($methods) ? explode('|', $methods) : self::strings(value: $methods, entry: $entry, group: $group, key: 'methods');
     }
 
     /**
      * @return list<string>
      */
-    private static function strings(mixed $value, string $position, string $key): array
+    private static function strings(mixed $value, int $entry, ?string $group, string $key): array
     {
         if (!is_array($value) || !array_is_list($value) || !array_all($value, static fn(mixed $item): bool => is_string($item))) {
-            throw RouteFileException::invalidDefinition($position, sprintf('"%s" is a list of strings', $key));
+            throw InvalidRouteDefinitionException::keyNotAListOfStrings(entry: $entry, group: $group, key: $key);
         }
 
-        /** @var list<string> $value */
+        /** @var list<string> $value array_all() with a callback narrows no element type for PHPStan or Psalm (E-077). */
         return $value;
     }
 
     /**
      * @return array<string, string>
      */
-    private static function stringMap(mixed $value, string $position): array
+    private static function stringMap(mixed $value, int $entry, ?string $group): array
     {
         if (!is_array($value) || !array_all($value, static fn(mixed $item, int|string $key): bool => is_string($key) && is_string($item))) {
-            throw RouteFileException::invalidDefinition($position, '"defaults" maps parameter names to strings');
+            throw InvalidRouteDefinitionException::defaultsNotStrings($entry, $group);
         }
 
-        /** @var array<string, string> $value */
+        /** @var array<string, string> $value array_all() with a callback narrows neither keys nor values for PHPStan or Psalm (E-077). */
         return $value;
     }
 

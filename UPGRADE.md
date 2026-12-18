@@ -1,5 +1,37 @@
 # Upgrading
 
+## From 5.x to 6.0
+
+6.0 gives each failure its own final class, whose private constructor fixes
+its code, and each rule its own named constructor (ADR-010). Codes, families
+and messages keep their meaning. A `catch` of `RouteCompilationException`,
+`RouteCacheException`, `RouteFileException` or `UrlGenerationException` keeps
+working: they are now interfaces of `RouterException`. Code that names a 5.x
+factory changes:
+
+| 5.x | 6.0 |
+|---|---|
+| `RouteCompilationException::invalidPattern($pattern, $rule)` | a rule of `InvalidRoutePatternException`: `notRooted()`, `endsWithSlash()`, `optionalPartNotAtEnd()`, `unopenedBracket()`, `unclosedOptionalPart()`, `strayBrace()`, `malformedPlaceholder()` |
+| `RouteCompilationException::duplicateParameter()` | `DuplicateRouteParameterException::named()` |
+| `RouteCompilationException::unknownParameterType()` | `UnknownParameterTypeException::named()` |
+| `RouteCompilationException::invalidMethod()` / `invalidHandler()` | `InvalidRouteMethodException::forRoute()` / `InvalidRouteHandlerException::forRoute()` |
+| `RouteCompilationException::duplicateRoute()` / `duplicateRouteName()` | `DuplicateRouteException::forMethod()` / `DuplicateRouteNameException::named()` |
+| `RouteCompilationException::invalidConstraint($pattern, $subject, $problem)`, `invalidHost($host, $problem)` | a rule of `InvalidRouteConstraintException`: `emptyExpression()`, `backtrackingVerb()`, `uncompilableExpression()`, `capturingGroup()`, `schemeNotLowercase()`, `hostMalformed()` |
+| `RouteCompilationException::unknownParameter()` | `UnknownRouteParameterException::named()` |
+| `RouteCompilationException::uncacheableRoute($pattern, $reason)` | `UncacheableRouteException::closureHandler()` or `metadataNotExportable()` |
+| `RouteCompilationException::uncacheableMatcher()` / `invalidCacheKey()` | `UncacheableMatcherException::notComposite()` / `InvalidCacheKeyException::outsidePortableSet($key)` |
+| `RouteNotFoundException::named()` (5021) | `UnknownRouteNameException::named()`, a `UrlGenerationException`; `catch (RouteNotFoundException)` no longer takes it |
+| `UrlGenerationException::missingParameter()` / `constraintViolation()` | `MissingRouteParameterException::forRoute()` / `InvalidParameterValueException::forRoute()` |
+| `RouteCacheException::directoryUnavailable()` | `CacheDirectoryUnavailableException::at()` |
+| `RouteCacheException::writeFailed($location)` | `CacheWriteFailedException::toFile($path)` or `toCacheKey($key)` |
+| `RouteFileException::missing()` / `notAnArray()` | `RouteFileMissingException::at()` / `RouteFileNotAnArrayException::at()` |
+| `RouteFileException::invalidDefinition($position, $rule)` | a rule of `InvalidRouteDefinitionException`, with `$entry` and `$group` instead of a position sentence |
+| `new` on an exception | a named constructor; the constructors are private |
+
+Messages that changed: a route file entry reads `Route definition 3 of
+group "/admin" is invalid: …` (was `entry 3 of group "/admin"`), and a PSR-16
+write `The route cache under the PSR-16 key "…" could not be written.`
+
 ## From 4.x to 5.0
 
 5.0 moves the folders of `src/` to the project structure of the

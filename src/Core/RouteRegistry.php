@@ -9,6 +9,9 @@ use KaririCode\Router\Contract\RouteMatcher;
 use KaririCode\Router\Contract\Router;
 use KaririCode\Router\Core\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Enum\TrailingSlashPolicy;
+use KaririCode\Router\Exception\DuplicateRouteException;
+use KaririCode\Router\Exception\DuplicateRouteNameException;
+use KaririCode\Router\Exception\InvalidRoutePatternException;
 use KaririCode\Router\Exception\MethodNotAllowedException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouteNotFoundException;
@@ -271,24 +274,22 @@ final class RouteRegistry implements Router
      */
     private function admit(RouteEntry $route): void
     {
-        $rule = match (true) {
-            !str_starts_with($route->pattern, '/') => 'a registered pattern starts with "/"',
-            $this->trailingSlash === TrailingSlashPolicy::Normalize && $route->pattern !== '/' && str_ends_with($route->pattern, '/') => 'a pattern does not end with "/" when the registry normalizes trailing slashes',
-            default => null,
-        };
+        if (!str_starts_with($route->pattern, '/')) {
+            throw InvalidRoutePatternException::notRooted($route->pattern);
+        }
 
-        if ($rule !== null) {
-            throw RouteCompilationException::invalidPattern($route->pattern, $rule);
+        if ($this->trailingSlash === TrailingSlashPolicy::Normalize && $route->pattern !== '/' && str_ends_with($route->pattern, '/')) {
+            throw InvalidRoutePatternException::endsWithSlash($route->pattern);
         }
 
         foreach ($route->methods as $method) {
             if (isset($this->claimed[self::claim($method, $route)])) {
-                throw RouteCompilationException::duplicateRoute($method, $route->pattern);
+                throw DuplicateRouteException::forMethod($method, $route->pattern);
             }
         }
 
         if ($route->name !== null && isset($this->named[$route->name])) {
-            throw RouteCompilationException::duplicateRouteName($route->name);
+            throw DuplicateRouteNameException::named($route->name);
         }
     }
 

@@ -1,0 +1,14 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "router-match/jit": {
+            "instructions": 19870396,
+            "ratio": null
+        },
+        "router-match/opcache": {
+            "instructions": 24650440,
+            "ratio": null
+        }
+    }
+}

@@ -6,8 +6,8 @@ namespace KaririCode\Router\Tests\Unit\Core\Generator;
 
 use KaririCode\Router\Core\Generator\RouteUrlGenerator;
 use KaririCode\Router\Core\RouteRegistry;
-use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Exception\RouterCode;
+use KaririCode\Router\Exception\UnknownRouteNameException;
 use KaririCode\Router\Exception\UrlGenerationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -79,7 +79,7 @@ final class RouteUrlGeneratorTest extends TestCase
     #[Test]
     public function anUnknownNameIsNotFound(): void
     {
-        $this->expectException(RouteNotFoundException::class);
+        $this->expectException(UnknownRouteNameException::class);
         $this->expectExceptionCode(RouterCode::UnknownRouteName->value);
         $this->expectExceptionMessage('No route is named "users.edit".');
 

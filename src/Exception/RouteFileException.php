@@ -4,46 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Exception;
 
-use KaririCode\Exception\ConfigurationException;
-
 /**
- * A route file or a route definition array that ArrayRouteLoader cannot
- * read: the file is missing (5050), it does not return an array (5051), or
- * an entry does not have the shape the loader documents (5052). The
- * application's configuration is wrong, so it fails at boot.
+ * A route file or a route definition array ArrayRouteLoader cannot read
+ * (5050-5052).
  *
- * Preconditions: the message names the file and the entry's position
- * (`entry 3 of group "/admin"`), not the entry's values.
+ * Implemented by InvalidRouteDefinitionException,
+ * RouteFileMissingException, RouteFileNotAnArrayException. Since 6.0.0 it
+ * is an interface: each failure is its own final class (ADR-010), and a
+ * catch of this name keeps working.
  *
- * Thread-safety: an exception belongs to the call that threw it.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface; no state.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     $routes = (new ArrayRouteLoader())->loadFile(__DIR__ . '/config/routes.php');
- *     // RouteFileException [RO_5050] when the file does not exist
+ *     try {
+ *         $routes = $loader->loadFile(__DIR__ . '/config/routes.php');
+ *     } catch (RouteFileException $e) {
+ *         exit($e->getMessage());
+ *     }
  *
- * References: KaririCode Spec V4.3.3 §8.4 and §8.5; ADR-007.
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *
- * @see https://www.php.net/manual/en/function.require.php
+ * @see https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1
  *
  * @api
  */
-final class RouteFileException extends ConfigurationException
-{
-    public static function missing(string $path): self
-    {
-        return new self(RouterCode::RouteFileMissing, sprintf('Route file %s does not exist.', self::quote($path)));
-    }
-
-    public static function notAnArray(string $path): self
-    {
-        return new self(RouterCode::RouteFileInvalid, sprintf('Route file %s must return an array of route definitions.', self::quote($path)));
-    }
-
-    public static function invalidDefinition(string $position, string $rule): self
-    {
-        return new self(RouterCode::InvalidRouteDefinition, sprintf('Route definition %s is invalid: %s.', $position, $rule));
-    }
-}
+interface RouteFileException extends RouterException {}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Tests\Unit\Integration;
 
+use KaririCode\Router\Exception\CacheWriteFailedException;
 use KaririCode\Router\Exception\RouteCacheException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouterCode;
@@ -66,11 +67,13 @@ final class SimpleCacheStoreTest extends TestCase
             self::fail('RouteCacheException expected');
         } catch (RouteCacheException $e) {
             self::assertSame(RouterCode::CacheWriteFailed, $e->errorCode);
-            self::assertStringContainsString('"PSR-16 key kariricode.router.table"', $e->getMessage());
+            self::assertInstanceOf(CacheWriteFailedException::class, $e);
+            self::assertSame('kariricode.router.table', $e->cacheKey);
+            self::assertStringContainsString('the PSR-16 key "kariricode.router.table"', $e->getMessage());
         }
 
         $this->expectException(RouteCacheException::class);
-        $this->expectExceptionMessage('The route cache at "PSR-16 key kariricode.router.table" could not be written.');
+        $this->expectExceptionMessage('The route cache under the PSR-16 key "kariricode.router.table" could not be written.');
         $store->clear();
     }
 

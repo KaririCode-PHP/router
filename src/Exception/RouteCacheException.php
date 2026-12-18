@@ -4,53 +4,32 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Exception;
 
-use KaririCode\Exception\RuntimeException;
-use Throwable;
-
 /**
- * The compiled route table could not be stored: the cache directory cannot
- * be created (5045), or the store refused the write (5046). Both are
- * infrastructure faults, so the same warm-up may succeed once the disk or
- * the cache server recovers.
+ * A route table the cache could not store (5045-5046).
  *
- * Preconditions: the driver's error travels as the previous exception. The
- * message names the location (a path or a cache key), never the table.
+ * Implemented by CacheDirectoryUnavailableException,
+ * CacheWriteFailedException. Since 6.0.0 it is an interface: each failure
+ * is its own final class (ADR-010), and a catch of this name keeps working.
  *
- * Thread-safety: an exception belongs to the call that threw it.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface; no state.
  *
  * Side effects: none.
  *
  * Example:
  *
  *     try {
- *         $cachedMatcher->warm();
- *     } catch (RouteCacheException $e) {
- *         $logger->error($e->getMessage(), ['exception' => $e]);
+ *         $matcher->warm();
+ *     } catch (RouteCacheException) {
+ *         // serve from the uncompiled matcher
  *     }
  *
- * References: KaririCode Spec V4.3.3 §8.4; ADR-003 (route cache).
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *
- * @see https://www.php.net/manual/en/function.rename.php
+ * @see https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1
  *
  * @api
  */
-final class RouteCacheException extends RuntimeException
-{
-    public static function directoryUnavailable(string $directory, ?Throwable $previous = null): self
-    {
-        return new self(
-            errorCode: RouterCode::CacheDirectoryUnavailable,
-            message: sprintf('The route cache directory %s does not exist and cannot be created.', self::quote($directory)),
-            previous: $previous,
-        );
-    }
-
-    public static function writeFailed(string $location, ?Throwable $previous = null): self
-    {
-        return new self(
-            errorCode: RouterCode::CacheWriteFailed,
-            message: sprintf('The route cache at %s could not be written.', self::quote($location)),
-            previous: $previous,
-        );
-    }
-}
+interface RouteCacheException extends RouterException {}

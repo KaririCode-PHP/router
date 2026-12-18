@@ -6,6 +6,8 @@ namespace KaririCode\Router\Core\Cache;
 
 use ErrorException;
 use KaririCode\Router\Contract\RouteCacheStore;
+use KaririCode\Router\Exception\CacheDirectoryUnavailableException;
+use KaririCode\Router\Exception\CacheWriteFailedException;
 use KaririCode\Router\Exception\RouteCacheException;
 
 /**
@@ -70,7 +72,7 @@ final readonly class PhpFileStore implements RouteCacheStore
                     is_dir($directory) || throw $error;
                 }
             },
-            static fn(ErrorException $error): RouteCacheException => RouteCacheException::directoryUnavailable($directory, $error),
+            static fn(ErrorException $error): CacheDirectoryUnavailableException => CacheDirectoryUnavailableException::at($directory, $error),
         );
 
         $temporary = sprintf('%s.%s.tmp', $this->path, bin2hex(random_bytes(6)));
@@ -82,12 +84,12 @@ final readonly class PhpFileStore implements RouteCacheStore
                 file_put_contents($temporary, $contents, LOCK_EX);
                 rename($temporary, $this->path);
             },
-            function (ErrorException $error) use ($temporary): RouteCacheException {
+            function (ErrorException $error) use ($temporary): CacheWriteFailedException {
                 if (is_file($temporary)) {
                     unlink($temporary);
                 }
 
-                return RouteCacheException::writeFailed($this->path, $error);
+                return CacheWriteFailedException::toFile($this->path, $error);
             },
         );
 
@@ -100,7 +102,7 @@ final readonly class PhpFileStore implements RouteCacheStore
         if (is_file($this->path)) {
             self::guarded(
                 fn(): bool => unlink($this->path),
-                fn(ErrorException $error): RouteCacheException => RouteCacheException::writeFailed($this->path, $error),
+                fn(ErrorException $error): CacheWriteFailedException => CacheWriteFailedException::toFile($this->path, $error),
             );
         }
 

@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Router\ValueObject;
 
 use KaririCode\Router\Enum\RouteParameterType;
-use KaririCode\Router\Exception\RouteCompilationException;
+use KaririCode\Router\Exception\DuplicateRouteParameterException;
+use KaririCode\Router\Exception\InvalidRouteConstraintException;
+use KaririCode\Router\Exception\InvalidRoutePatternException;
+use KaririCode\Router\Exception\UnknownParameterTypeException;
+use KaririCode\Router\Exception\UnknownRouteParameterException;
 
 /**
  * A route path pattern, parsed and compiled once when the route is
@@ -67,7 +71,6 @@ final readonly class RoutePattern
 
     private const string EXPRESSION = '/\Aregex\((.*)\)\z/s';
 
-    private const string SUFFIX_RULE = 'optional parts sit at the end and nest, as in /archive[/{year}[/{month}]]';
 
     /**
      * Anchored at both ends (\A, \z: a trailing newline is not accepted), one named group per parameter: `#\A/users/(?P<id>[0-9]+)\z#u`.
@@ -167,7 +170,7 @@ final readonly class RoutePattern
     /** The raw pattern with the placeholder of $name constrained by $expression: {name:regex(expression)}. */
     public function withConstraint(string $name, string $expression): string
     {
-        [$offset, $length] = $this->spans[$name] ?? throw RouteCompilationException::unknownParameter($this->raw, $name);
+        [$offset, $length] = $this->spans[$name] ?? throw UnknownRouteParameterException::named($this->raw, $name);
 
         return substr_replace($this->raw, '{' . $name . ':regex(' . $expression . ')}', $offset, $length);
     }
@@ -186,7 +189,7 @@ final readonly class RoutePattern
 
         foreach (self::tokens($raw) as [$kind, $text, $offset]) {
             if ($closed > 0 && $kind !== 'close') {
-                throw RouteCompilationException::invalidPattern($raw, self::SUFFIX_RULE);
+                throw InvalidRoutePatternException::optionalPartNotAtEnd($raw);
             }
 
             if ($kind === 'placeholder') {
@@ -199,7 +202,7 @@ final readonly class RoutePattern
                 $levels[] = $current;
                 $current = [];
             } elseif ($kind === 'close') {
-                $closed = $closed < count($levels) ? $closed + 1 : throw RouteCompilationException::invalidPattern($raw, 'a "]" has no "[" to close');
+                $closed = $closed < count($levels) ? $closed + 1 : throw InvalidRoutePatternException::unopenedBracket($raw);
             } else {
                 $current[] = ['literal', self::literal(raw: $raw, kind: $kind, text: $text)];
             }
@@ -216,7 +219,7 @@ final readonly class RoutePattern
     private static function closedLevels(string $raw, array $levels, int $closed): array
     {
         if ($closed !== count($levels) - 1 || in_array([], array_slice($levels, 1), true)) {
-            throw RouteCompilationException::invalidPattern($raw, 'every "[" closes with a "]" and an optional part holds text or a placeholder');
+            throw InvalidRoutePatternException::unclosedOptionalPart($raw);
         }
 
         return $levels;
@@ -247,7 +250,7 @@ final readonly class RoutePattern
     {
         return $kind === 'literal'
             ? $text
-            : throw RouteCompilationException::invalidPattern($raw, 'a brace is not part of a {name}, {name:type} or {name:regex(...)} placeholder');
+            : throw InvalidRoutePatternException::strayBrace($raw);
     }
 
     /**
@@ -258,12 +261,12 @@ final readonly class RoutePattern
     private static function placeholder(string $raw, string $placeholder, array $seen): array
     {
         if (preg_match(self::PLACEHOLDER, $placeholder, $match) !== 1) {
-            throw RouteCompilationException::invalidPattern($raw, 'a placeholder must read {name}, {name:type} or {name:regex(...)}, and a name starts with a letter or "_"');
+            throw InvalidRoutePatternException::malformedPlaceholder($raw);
         }
 
         $name = $match[1];
         if (isset($seen[$name])) {
-            throw RouteCompilationException::duplicateParameter($raw, $name);
+            throw DuplicateRouteParameterException::named($raw, $name);
         }
 
         $constraint = $match[2] ?? 'string';
@@ -272,7 +275,7 @@ final readonly class RoutePattern
         }
 
         $type = RouteParameterType::tryFromString($constraint)
-            ?? throw RouteCompilationException::unknownParameterType($raw, $constraint);
+            ?? throw UnknownParameterTypeException::named($raw, $constraint);
 
         return [$name, $type->pattern(), $type];
     }
@@ -280,15 +283,13 @@ final readonly class RoutePattern
     /** A custom expression, checked so it cannot break the patterns it joins. */
     private static function expression(string $raw, string $name, string $expression): string
     {
-        $problem = match (true) {
-            $expression === '' => 'the expression is empty',
-            str_contains($expression, '(*') => 'backtracking verbs such as (*MARK) are reserved for the matcher',
-            !self::compiles('#\\A(?:' . $expression . ')\\z#u') => 'PCRE cannot compile it (write a "#" as \\#)',
-            self::capturingGroups($expression) > 0 => 'it has a capturing group; group with (?:...)',
-            default => null,
+        return match (true) {
+            $expression === '' => throw InvalidRouteConstraintException::emptyExpression($raw, $name),
+            str_contains($expression, '(*') => throw InvalidRouteConstraintException::backtrackingVerb($raw, $name),
+            !self::compiles('#\\A(?:' . $expression . ')\\z#u') => throw InvalidRouteConstraintException::uncompilableExpression($raw, $name),
+            self::capturingGroups($expression) > 0 => throw InvalidRouteConstraintException::capturingGroup($raw, $name),
+            default => $expression,
         };
-
-        return $problem === null ? $expression : throw RouteCompilationException::invalidConstraint(pattern: $raw, subject: $name, problem: $problem);
     }
 
     /**

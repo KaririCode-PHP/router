@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\ValueObject;
 
+use KaririCode\Router\Exception\DuplicateRouteParameterException;
+use KaririCode\Router\Exception\InvalidRouteConstraintException;
 use KaririCode\Router\Exception\RouteCompilationException;
 
 /**
@@ -66,7 +68,7 @@ final readonly class HostPattern
         public string $raw,
     ) {
         if (preg_match(self::SHAPE, $raw) !== 1) {
-            throw RouteCompilationException::invalidHost($raw, 'a host is labels joined by ".", each made of letters, digits, "-" and {name} placeholders, or a lone "*"');
+            throw InvalidRouteConstraintException::hostMalformed($raw);
         }
 
         preg_match_all(self::PARTS, $raw, $parts);
@@ -97,7 +99,7 @@ final readonly class HostPattern
     {
         $repeated = array_keys(array_filter(array_count_values($names), static fn(int $count): bool => $count > 1));
 
-        return $repeated === [] ? $names : throw RouteCompilationException::duplicateParameter($raw, $repeated[0]);
+        return $repeated === [] ? $names : throw DuplicateRouteParameterException::named($raw, $repeated[0]);
     }
 
     private static function compile(string $part): string
