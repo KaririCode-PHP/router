@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [6.0.1] — 2026-12-18
+
+### Fixed
+
+- The `@throws` of `Contract\UrlGenerator::generate()` named
+  `RouteNotFoundException` for a route name nobody registered; since 6.0.0
+  that failure is `UnknownRouteNameException` (5021), a
+  `UrlGenerationException`, as the generator throws it.
+- SPEC-001 §7: the table of code ranges lost its header row in 6.0.0 and
+  still named `RouteNotFoundException::named()` for 5021; it names the
+  classes of each range again.
+
 ## [6.0.0] — 2026-12-18
 
 Conformance with KaririCode Specification 4.8.1: one final class per

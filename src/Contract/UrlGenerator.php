@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Contract;
 
-use KaririCode\Router\Exception\RouteNotFoundException;
+use KaririCode\Router\Exception\UnknownRouteNameException;
 use KaririCode\Router\Exception\UrlGenerationException;
 
 /**
@@ -38,8 +38,8 @@ interface UrlGenerator
      * @param array<string, string|int> $parameters
      * @param array<string, string>     $query
      *
-     * @throws RouteNotFoundException when no route has the name
-     * @throws UrlGenerationException when a value is missing or breaks its type
+     * @throws UnknownRouteNameException when no route has the name (5021), a UrlGenerationException
+     * @throws UrlGenerationException    when a value is missing (5020) or breaks its type (5022)
      */
     public function generate(string $routeName, array $parameters = [], array $query = []): string;
 }
