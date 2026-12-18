@@ -216,13 +216,14 @@ Every failure is one final class on a family base of kariricode/exception 2.0: i
 | 5051 | `RouteFileNotAnArrayException` | `RouteFileException` | Configuration | `at()` |
 | 5052 | `InvalidRouteDefinitionException` | `RouteFileException` | Configuration | `entryNotAnArray()`, `malformedGroup()`, `malformedRoute()`, `keyNotAString()`, `keyNotAListOfStrings()`, `defaultsNotStrings()` |
 
----|---|---|
-| 5000–5008 | route definitions: pattern, methods, handler, duplicates, constraints | RouteCompilationException (Configuration) |
-| 5010–5011 | matching | RouteNotFoundException, MethodNotAllowedException (NotFound) |
-| 5020–5022 | URL generation | UrlGenerationException (Validation), RouteNotFoundException::named() (NotFound) |
-| 5040–5042 | cache table and key | RouteCompilationException (Configuration) |
-| 5045–5046 | cache storage | RouteCacheException (Runtime) |
-| 5050–5052 | route files | RouteFileException (Configuration) |
+| Range | Stage | Exceptions |
+|---|---|---|
+| 5000–5008 | route definitions: pattern, methods, handler, duplicates, constraints | the `RouteCompilationException` classes (Configuration) |
+| 5010–5011 | matching | `RouteNotFoundException`, `MethodNotAllowedException` (NotFound) |
+| 5020–5022 | URL generation | the `UrlGenerationException` classes: `MissingRouteParameterException` and `InvalidParameterValueException` (Validation), `UnknownRouteNameException` (NotFound) |
+| 5040–5042 | cache table and key | the `RouteCompilationException` classes (Configuration) |
+| 5045–5046 | cache storage | the `RouteCacheException` classes (Runtime) |
+| 5050–5052 | route files | the `RouteFileException` classes (Configuration) |
 
 ---
 
