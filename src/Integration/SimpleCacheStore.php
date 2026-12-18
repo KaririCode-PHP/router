@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Router\Integration;
 
 use KaririCode\Router\Contract\RouteCacheStore;
-use KaririCode\Router\Exception\RouteCacheException;
-use KaririCode\Router\Exception\RouteCompilationException;
+use KaririCode\Router\Exception\CacheWriteFailedException;
+use KaririCode\Router\Exception\InvalidCacheKeyException;
 use Psr\SimpleCache\CacheInterface;
 
 /**
@@ -46,7 +46,7 @@ final readonly class SimpleCacheStore implements RouteCacheStore
         private ?int $ttl = null,
     ) {
         if (preg_match('/\A[A-Za-z0-9_.]{1,64}\z/', $key) !== 1) {
-            throw RouteCompilationException::invalidCacheKey();
+            throw InvalidCacheKeyException::outsidePortableSet($key);
         }
     }
 
@@ -68,7 +68,7 @@ final readonly class SimpleCacheStore implements RouteCacheStore
     public function save(array $table): void
     {
         if (!$this->cache->set(key: $this->key, value: $table, ttl: $this->ttl)) {
-            throw RouteCacheException::writeFailed('PSR-16 key ' . $this->key);
+            throw CacheWriteFailedException::toCacheKey($this->key);
         }
     }
 
@@ -76,7 +76,7 @@ final readonly class SimpleCacheStore implements RouteCacheStore
     public function clear(): void
     {
         if (!$this->cache->delete($this->key)) {
-            throw RouteCacheException::writeFailed('PSR-16 key ' . $this->key);
+            throw CacheWriteFailedException::toCacheKey($this->key);
         }
     }
 }

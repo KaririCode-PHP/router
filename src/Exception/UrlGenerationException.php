@@ -4,50 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\Router\Exception;
 
-use KaririCode\Exception\ValidationException;
-
 /**
- * The parameters given to RouteUrlGenerator::generate() cannot build a URI
- * for the route: a placeholder has no value and no default (5020), or a
- * value breaks the placeholder's type (5022). Corrected parameters succeed,
- * which makes it a Validation failure. An unknown route name is
- * RouteNotFoundException::named() instead.
+ * A URL RouteUrlGenerator cannot build: an unknown route name (5021), a
+ * parameter without a value (5020) or a value that breaks its type (5022).
  *
- * Preconditions: the message names the route and the parameter, both
- * identifiers the application chose, and never the rejected value, which
- * often comes from user data (errata E-047).
+ * Implemented by InvalidParameterValueException,
+ * MissingRouteParameterException, UnknownRouteNameException. Since 6.0.0 it
+ * is an interface: each failure is its own final class (ADR-010), and a
+ * catch of this name keeps working.
  *
- * Thread-safety: an exception belongs to the call that threw it.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface; no state.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     $generator->generate('users.show', ['id' => 'abc']);
- *     // UrlGenerationException [RO_5022]: the value for "id" breaks its {id:int} constraint
+ *     try {
+ *         $url = $generator->generate('users.show', $parameters);
+ *     } catch (UrlGenerationException) {
+ *         $url = '/';
+ *     }
  *
- * References: KaririCode Spec V4.3.3 §8.4; RFC 3986 §5.3 (component
- * recomposition); ADR-007.
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *
- * @see https://www.rfc-editor.org/rfc/rfc3986#section-5.3
+ * @see https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1
  *
  * @api
  */
-final class UrlGenerationException extends ValidationException
-{
-    public static function missingParameter(string $routeName, string $parameter): self
-    {
-        return new self(
-            RouterCode::MissingParameter,
-            sprintf('Route %s needs a value for the parameter %s.', self::quote($routeName), self::quote($parameter)),
-        );
-    }
-
-    public static function constraintViolation(string $routeName, string $parameter): self
-    {
-        return new self(
-            RouterCode::ConstraintViolation,
-            sprintf('The value for the parameter %s of route %s breaks its type.', self::quote($parameter), self::quote($routeName)),
-        );
-    }
-}
+interface UrlGenerationException extends RouterException {}

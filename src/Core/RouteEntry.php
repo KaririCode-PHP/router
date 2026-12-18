@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Router\Core;
 
 use Closure;
+use KaririCode\Router\Exception\DuplicateRouteParameterException;
+use KaririCode\Router\Exception\InvalidRouteConstraintException;
+use KaririCode\Router\Exception\InvalidRouteHandlerException;
+use KaririCode\Router\Exception\InvalidRouteMethodException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\ValueObject\HostPattern;
 use KaririCode\Router\ValueObject\RoutePattern;
@@ -95,7 +99,7 @@ final readonly class RouteEntry
         $this->methods = self::methodsOf($methods, $pattern);
 
         if (!self::isUsableHandler($handler)) {
-            throw RouteCompilationException::invalidHandler($pattern);
+            throw InvalidRouteHandlerException::forRoute($pattern);
         }
     }
 
@@ -210,13 +214,13 @@ final readonly class RouteEntry
     private static function hostOf(?string $host, ?string $scheme, RoutePattern $path): ?HostPattern
     {
         if ($scheme !== null && preg_match(self::SCHEME, $scheme) !== 1) {
-            throw RouteCompilationException::invalidConstraint(pattern: $path->raw, subject: 'scheme', problem: 'a scheme is written as RFC 3986 defines it, in lowercase, such as https');
+            throw InvalidRouteConstraintException::schemeNotLowercase($path->raw);
         }
 
         $compiled = $host === null ? null : new HostPattern($host);
         $shared = array_values(array_intersect($compiled->parameterNames ?? [], $path->parameterNames));
 
-        return $shared === [] ? $compiled : throw RouteCompilationException::duplicateParameter(($host ?? '') . $path->raw, $shared[0]);
+        return $shared === [] ? $compiled : throw DuplicateRouteParameterException::named(($host ?? '') . $path->raw, $shared[0]);
     }
 
     /**
@@ -229,7 +233,7 @@ final readonly class RouteEntry
         $normalized = array_values(array_unique(array_map(strtoupper(...), $methods)));
 
         if ($normalized === [] || !array_all($normalized, static fn(string $method): bool => preg_match(self::METHOD_TOKEN, $method) === 1)) {
-            throw RouteCompilationException::invalidMethod($pattern);
+            throw InvalidRouteMethodException::forRoute($pattern);
         }
 
         return $normalized;

@@ -51,11 +51,11 @@
                 "version": "5.0",
                 "level": 1
             },
-            "spec": "4.6.0",
+            "spec": "4.8.1",
             "error-code-range": "RO 5000–5099"
         },
         "branch-alias": {
-            "dev-main": "5.x-dev"
+            "dev-main": "6.x-dev"
         }
     },
     "config": {
@@ -70,6 +70,7 @@
         "psalm": "kcode run psalm --no-cache",
         "complexity": "kcode complexity src tools/complexity-baseline.json",
         "perf-audit": "kcode perf:audit",
+        "perf-cachegrind": "kcode --no-docker perf:cachegrind",
         "mutation": "kcode run infection --threads=max --no-progress --show-mutations",
         "security": [
             "@composer validate --strict",

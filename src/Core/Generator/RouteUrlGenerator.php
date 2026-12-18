@@ -7,8 +7,9 @@ namespace KaririCode\Router\Core\Generator;
 use KaririCode\Router\Contract\UrlGenerator;
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Core\RouteRegistry;
-use KaririCode\Router\Exception\RouteNotFoundException;
-use KaririCode\Router\Exception\UrlGenerationException;
+use KaririCode\Router\Exception\InvalidParameterValueException;
+use KaririCode\Router\Exception\MissingRouteParameterException;
+use KaririCode\Router\Exception\UnknownRouteNameException;
 
 /**
  * Builds the path of a named route from the routes of a RouteRegistry, so
@@ -65,7 +66,7 @@ final readonly class RouteUrlGenerator implements UrlGenerator
     #[\Override]
     public function generate(string $routeName, array $parameters = [], array $query = []): string
     {
-        $route = $this->registry->namedRoute($routeName) ?? throw RouteNotFoundException::named($routeName);
+        $route = $this->registry->namedRoute($routeName) ?? throw UnknownRouteNameException::named($routeName);
         $levels = array_slice($route->compiledPattern->levels, 0, self::levelsToWrite($route, $parameters));
 
         $path = '';
@@ -108,11 +109,11 @@ final readonly class RouteUrlGenerator implements UrlGenerator
      */
     private static function segment(RouteEntry $route, string $routeName, string $name, array $parameters): string
     {
-        $value = (string) ($parameters[$name] ?? $route->defaults[$name] ?? throw UrlGenerationException::missingParameter($routeName, $name));
+        $value = (string) ($parameters[$name] ?? $route->defaults[$name] ?? throw MissingRouteParameterException::forRoute($routeName, $name));
         $pattern = $route->compiledPattern->parameterPatterns[$name];
 
         if (preg_match('#\A(?:' . $pattern . ')\z#u', $value) !== 1) {
-            throw UrlGenerationException::constraintViolation($routeName, $name);
+            throw InvalidParameterValueException::forRoute($routeName, $name);
         }
 
         return implode('/', array_map(rawurlencode(...), explode('/', $value)));

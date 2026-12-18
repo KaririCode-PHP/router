@@ -16,6 +16,7 @@ use KaririCode\Exception\NotFoundException;
 use KaririCode\Exception\RuntimeException;
 use KaririCode\Exception\ValidationException;
 use KaririCode\Router\Exception\RouterCode;
+use KaririCode\Router\Exception\RouterException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -80,7 +81,7 @@ final class SpecConformanceTest extends TestCase
         }
 
         self::assertSame([], $found);
-        self::assertCount(43, self::types(), 'src/ holds the 43 types of SPEC-001 §2');
+        self::assertCount(64, self::types(), 'src/ holds the 64 types of SPEC-001 §2');
     }
 
     #[Test]
@@ -214,11 +215,13 @@ final class SpecConformanceTest extends TestCase
     public function everyExceptionExtendsAFamilyBaseAndCarriesARouterCode(): void
     {
         foreach (self::types() as $type) {
-            if (!$type->isSubclassOf(\Throwable::class)) {
+            if (!$type->isSubclassOf(\Throwable::class) || $type->isInterface()) {
                 continue;
             }
 
+            // ADR-010: each failure is a final class; the block names are interfaces of RouterException.
             self::assertTrue($type->implementsInterface(ExceptionInterface::class), $type->getName());
+            self::assertTrue($type->implementsInterface(RouterException::class), $type->getName());
             self::assertCount(1, array_intersect(self::FAMILIES, $type->getInterfaceNames()), $type->getName() . ': one family');
             self::assertContains($type->getParentClass() === false ? null : $type->getParentClass()->getName(), self::FAMILY_BASES, $type->getName() . ': extends a kariricode/exception base');
         }
@@ -228,7 +231,7 @@ final class SpecConformanceTest extends TestCase
     public function concreteExceptionsAreBuiltByNamedConstructorsThatUseRouterCode(): void
     {
         foreach (self::types() as $type) {
-            if (!$type->isSubclassOf(\Throwable::class)) {
+            if (!$type->isSubclassOf(\Throwable::class) || $type->isInterface()) {
                 continue;
             }
 
@@ -247,7 +250,9 @@ final class SpecConformanceTest extends TestCase
             }
 
             self::assertGreaterThan(0, $factories, $type->getName());
-            self::assertSame(0, preg_match('/new self\(\s*+(?!(?:errorCode:\s*+)?RouterCode::)/', $source), $type->getName() . ': every code is a RouterCode case');
+            // ADR-010: the private constructor fixes one RouterCode case; the named constructors pass the message.
+            self::assertSame(1, preg_match_all('/errorCode: RouterCode::\w+/', $source), $type->getName() . ': one RouterCode case, fixed by the constructor');
+            self::assertTrue($type->getConstructor()?->isPrivate() ?? false, $type->getName() . ': a private constructor');
             self::assertFalse(self::interpolates($source), $type->getName() . ': no interpolated values; identifiers go through quote() (E-047)');
         }
     }
@@ -361,7 +366,7 @@ final class SpecConformanceTest extends TestCase
         self::assertSame(['psr/event-dispatcher', 'psr/simple-cache'], array_keys($composer['suggest']));
         self::assertSame(['version' => '1.3', 'level' => 1], $composer['extra']['kariricode']['arfa'], '§29.3 G4');
         self::assertSame(['version' => '5.0', 'level' => 1], $composer['extra']['kariricode']['asvs'], '§29.3 G4');
-        self::assertSame('4.6.0', $composer['extra']['kariricode']['spec'], 'E-044');
+        self::assertSame('4.8.1', $composer['extra']['kariricode']['spec'], 'E-044');
     }
 
     #[Test]
@@ -460,9 +465,10 @@ final class SpecConformanceTest extends TestCase
         return false;
     }
 
-    /** readonly, private(set) or protected(set): §18 accepts all three. */
+    /** readonly, private(set) or protected(set): §18 accepts all three; an interface property with only a get hook writes nothing. */
     private static function isWriteProtected(ReflectionProperty $property): bool
     {
-        return $property->isReadOnly() || $property->isPrivateSet() || $property->isProtectedSet();
+        return $property->isReadOnly() || $property->isPrivateSet() || $property->isProtectedSet()
+            || ($property->getDeclaringClass()->isInterface() && !$property->hasHook(\PropertyHookType::Set));
     }
 }

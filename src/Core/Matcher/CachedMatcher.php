@@ -11,6 +11,8 @@ use KaririCode\Router\Core\MatchResult;
 use KaririCode\Router\Core\RouteEntry;
 use KaririCode\Router\Exception\RouteCacheException;
 use KaririCode\Router\Exception\RouteCompilationException;
+use KaririCode\Router\Exception\UncacheableMatcherException;
+use KaririCode\Router\Exception\UncacheableRouteException;
 use KaririCode\Router\ValueObject\HostPattern;
 use KaririCode\Router\ValueObject\MatchContext;
 
@@ -110,7 +112,7 @@ final class CachedMatcher implements RouteMatcher
     public function warm(): void
     {
         if (!$this->inner instanceof CompositeRouteMatcher) {
-            throw RouteCompilationException::uncacheableMatcher();
+            throw UncacheableMatcherException::notComposite();
         }
 
         $this->store->save(self::compile($this->inner));
@@ -168,7 +170,7 @@ final class CachedMatcher implements RouteMatcher
             return null;
         }
 
-        /** @var CompiledTable $data */
+        /** @var CompiledTable $data hasTableLayout() checks the shape at run time; neither analyser carries that check into the array type (E-077). */
         return $data;
     }
 
@@ -256,11 +258,11 @@ final class CachedMatcher implements RouteMatcher
         $handler = $route->handler;
 
         if ($handler instanceof Closure) {
-            throw RouteCompilationException::uncacheableRoute($route->pattern, 'a Closure handler cannot be written out; use a string or a [class, method] pair');
+            throw UncacheableRouteException::closureHandler($route->pattern);
         }
 
         if (!self::isExportable($route->metadata)) {
-            throw RouteCompilationException::uncacheableRoute($route->pattern, 'its metadata holds a value other than a scalar, null or an array of those');
+            throw UncacheableRouteException::metadataNotExportable($route->pattern);
         }
 
         return [

@@ -6,6 +6,44 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [6.0.0] — 2026-12-18
+
+Conformance with KaririCode Specification 4.8.1: one final class per
+failure, one named constructor per rule, typed data instead of text, and an
+instruction lane for matching (ADR-010). [UPGRADE.md](UPGRADE.md) maps every
+5.x factory.
+
+### Changed
+
+- **Breaking:** each `RouterCode` case has its own final class, whose
+  private constructor fixes the code: 22 classes and 40 named constructors
+  replace the six classes of ADR-007. `RouteCompilationException`,
+  `RouteCacheException`, `RouteFileException` and `UrlGenerationException`
+  become interfaces of the new `RouterException`, so a `catch` of them
+  keeps working; `RouteNotFoundException` (5010) and
+  `MethodNotAllowedException` (5011) stay classes.
+- **Breaking:** no named constructor takes the text of its message: the
+  seven rules of the pattern syntax, the four of a custom expression and
+  the six of a route file entry have their own named constructors, and the
+  position of an entry is `$entry` and `$group`.
+- **Breaking:** an unknown route name (5021) is `UnknownRouteNameException`,
+  a `UrlGenerationException`, no longer a `RouteNotFoundException`.
+- Every failure keeps what varies as typed data (`$pattern`, `$parameter`,
+  `$routeName`, `$path`, `$cacheKey`, `$key`, …).
+- The three inline type overrides of `src/` name the tool limitation they
+  work around (E-077).
+- Tests carry `#[Test]` and no `test` prefix (§19.8); `ExceptionShapeTest`
+  and `TestNamesTest` check §8.4 and §19.8.
+
+### Added
+
+- The lane `router-match` and `composer perf-cachegrind`: 1,000 requests
+  per pass against 120 routes, 24,650,440 instructions with OPcache and
+  19,870,396 with the JIT on PHP 8.4.28, against the baseline in
+  `tools/quality/devkit-instructions.json` (§13.4).
+- Devkit 1.9.0 in CI, pinned by its SHA-256.
+
+
 ## [5.0.0] — 2026-12-16
 
 The folders of `src/` follow the project structure of the KaririCode

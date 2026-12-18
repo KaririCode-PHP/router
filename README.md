@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Protocol-agnostic routing with typed parameters, URL generation and an OPcache-friendly compiled route table.
 
@@ -287,31 +288,61 @@ $response = (new MiddlewarePipeline())->execute($middlewareInstances, $handler, 
 
 ## Limits
 
-- Routes with closure handlers, metadata holding objects or other unserializable values cannot be cached: `warm()` fails with `RouteCompilationException` ([ADR-003](docs/adr/ADR-003-opcache-route-caching.md)).
+- Routes with closure handlers, metadata holding objects or other unserializable values cannot be cached: `warm()` fails with `UncacheableRouteException` (a `RouteCompilationException`) ([ADR-003](docs/adr/ADR-003-opcache-route-caching.md)).
 - `where()` exists on `RouteEntry` only: the registry's fluent methods return the registry, so `$router->get(...)->where(...)` does not work ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md), amendment 4.2.0).
 - A constraint expression may hold no capturing group and no backtracking verb `(*...)` (RO 5007) ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md)).
 - The router matches a method and a path from any protocol, but it does not serve requests: the HTTP, gRPC, WebSocket and SSE packages normalize their requests for it ([ADR-002](docs/adr/ADR-002-protocol-agnostic-design.md)).
 
 ## Errors
 
-Every exception extends a family of kariricode/exception, so an edge can map it without knowing the router. Codes are in block 5000–5099 of the ecosystem registry, prefix RO; messages never repeat the client's method, path or values.
+Every failure is one final class on a family base of kariricode/exception, so an edge can map it without knowing the router; its private constructor fixes its code and each named constructor states one rule (ADR-010). Codes are in block 5000–5099 of the ecosystem registry, prefix RO; messages never repeat the client's method, path or values, and what varies is typed data on the failure (`$pattern`, `$parameter`, `$routeName`, `$allowedMethods`, …). `RouterException` takes every failure; `RouteCompilationException`, `RouteCacheException`, `RouteFileException` and `UrlGenerationException` take the failures of their block.
 
-| Exception | Family | Codes | When |
-|---|---|---|---|
-| `RouteNotFoundException` | NotFound | 5010, 5021 | no route for the path; no route with that name |
-| `MethodNotAllowedException` | NotFound | 5011 | the path exists for other methods; `$e->allowedMethods` feeds the Allow header |
-| `UrlGenerationException` | Validation | 5020, 5022 | missing parameter; value breaks its type |
-| `RouteCompilationException` | Configuration | 5000–5008, 5040–5042 | invalid route definitions, expressions, hosts and schemes; what the cache cannot hold |
-| `RouteFileException` | Configuration | 5050–5052 | route file missing, not an array, or an invalid entry |
-| `RouteCacheException` | Runtime | 5045–5046 | the cache directory or store refused the write |
+```php
+// illustrative — $router and $responses come from your application
+use KaririCode\Router\Exception\MethodNotAllowedException;
+use KaririCode\Router\Exception\RouteNotFoundException;
+
+try {
+    $result = $router->match($method, $path);
+} catch (MethodNotAllowedException $e) {
+    return $responses->methodNotAllowed(allow: implode(', ', $e->allowedMethods));
+} catch (RouteNotFoundException) {
+    return $responses->notFound();
+}
+```
+
+| Code | Class | Block | Family | Named constructors |
+|---|---|---|---|---|
+| 5000 | `InvalidRoutePatternException` | `RouteCompilationException` | Configuration | `notRooted()`, `endsWithSlash()`, `optionalPartNotAtEnd()`, `unopenedBracket()`, `unclosedOptionalPart()`, `strayBrace()`, `malformedPlaceholder()` |
+| 5001 | `DuplicateRouteParameterException` | `RouteCompilationException` | Configuration | `named()` |
+| 5002 | `UnknownParameterTypeException` | `RouteCompilationException` | Configuration | `named()` |
+| 5003 | `InvalidRouteMethodException` | `RouteCompilationException` | Configuration | `forRoute()` |
+| 5004 | `InvalidRouteHandlerException` | `RouteCompilationException` | Configuration | `forRoute()` |
+| 5005 | `DuplicateRouteException` | `RouteCompilationException` | Configuration | `forMethod()` |
+| 5006 | `DuplicateRouteNameException` | `RouteCompilationException` | Configuration | `named()` |
+| 5007 | `InvalidRouteConstraintException` | `RouteCompilationException` | Configuration | `emptyExpression()`, `backtrackingVerb()`, `uncompilableExpression()`, `capturingGroup()`, `schemeNotLowercase()`, `hostMalformed()` |
+| 5008 | `UnknownRouteParameterException` | `RouteCompilationException` | Configuration | `named()` |
+| 5010 | `RouteNotFoundException` | — | NotFound | `forRequest()` |
+| 5011 | `MethodNotAllowedException` | — | NotFound | `allowing()` |
+| 5020 | `MissingRouteParameterException` | `UrlGenerationException` | Validation | `forRoute()` |
+| 5021 | `UnknownRouteNameException` | `UrlGenerationException` | NotFound | `named()` |
+| 5022 | `InvalidParameterValueException` | `UrlGenerationException` | Validation | `forRoute()` |
+| 5040 | `UncacheableRouteException` | `RouteCompilationException` | Configuration | `closureHandler()`, `metadataNotExportable()` |
+| 5041 | `UncacheableMatcherException` | `RouteCompilationException` | Configuration | `notComposite()` |
+| 5042 | `InvalidCacheKeyException` | `RouteCompilationException` | Configuration | `outsidePortableSet()` |
+| 5045 | `CacheDirectoryUnavailableException` | `RouteCacheException` | Runtime | `at()` |
+| 5046 | `CacheWriteFailedException` | `RouteCacheException` | Runtime | `toFile()`, `toCacheKey()` |
+| 5050 | `RouteFileMissingException` | `RouteFileException` | Configuration | `at()` |
+| 5051 | `RouteFileNotAnArrayException` | `RouteFileException` | Configuration | `at()` |
+| 5052 | `InvalidRouteDefinitionException` | `RouteFileException` | Configuration | `entryNotAnArray()`, `malformedGroup()`, `malformedRoute()`, `keyNotAString()`, `keyNotAListOfStrings()`, `defaultsNotStrings()` |
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | RO 5000–5099 |
@@ -321,17 +352,17 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 43 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 64 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
 The quality toolchain is installed by [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) at the versions `devkit.php` pins, and runs with the configs at the root of this repository.
 
 ```bash
-# kcode 1.8.0, checked against its published SHA-256
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.8.0/kcode.phar
-echo "ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d  kcode.phar" | sha256sum -c -
-sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+# kcode 1.9.0, checked against its published SHA-256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.0/kcode.phar.sha256
+sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 
 composer install   # runtime: kariricode/exception, kariricode/contract
 kcode init         # toolchain into .kcode/
@@ -346,16 +377,18 @@ composer security  # audit of the runtime and the toolchain, secret scan
 | `composer phpstan` / `composer psalm` | level max / errorLevel 1 |
 | `composer complexity` | Spec §13 budgets |
 | `composer mutation` | Infection, MSI ≥ 80% |
+| `composer perf-cachegrind` | instruction counts of the lane router-match within 1% of the baseline (§13.4; needs Valgrind) |
 | `composer cs-check` / `composer cs-fix` | PER Coding Style |
 | `composer sbom` | CycloneDX 1.5 SBOM |
 
 ## Documentation
 
 - [SPEC-001: router architecture](docs/spec/SPEC-001-router-architecture.md)
+- [QD-V480-COMPLIANCE: kariricode/router](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/router](docs/quality/QD-V460-COMPLIANCE.md)
 - [Quality report against Spec V4.3.3](docs/quality/QD-V433-COMPLIANCE.md)
-- ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md)
-- [Upgrading to 5.0, from 4.1 and from the 4.0 code](UPGRADE.md)
+- ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md), [010 one class per failure](docs/adr/ADR-010-one-class-per-failure.md)
+- [Upgrading to 6.0, to 5.0, from 4.1 and from the 4.0 code](UPGRADE.md)
 
 ## Security
 
