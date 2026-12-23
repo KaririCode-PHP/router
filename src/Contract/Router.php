@@ -16,7 +16,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * router knowing the protocol's request type (ARFA 1.3 P4).
  *
  * Preconditions: match() expects the path only, without query string;
- * implementations add a missing leading "/". A miss throws, because the
+ * implementations add a missing leading "/" and keep an extra one, so
+ * "//users" is not "/users". A miss throws, because the
  * caller asked for a route it needs (get semantics); RouteMatcher::match()
  * is the nullable form. $context carries the request's host and scheme: a
  * route bound to either matches only when the context meets it, and the

@@ -38,7 +38,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  * the other spelling after a miss. A miss returns the fallback, when one
  * is set, instead of throwing RouteNotFoundException; a 405 always throws
  * (ADR-006). The policy and the fallback are not part of a cached route
- * table: set them on every boot.
+ * table: set them on every boot. An extra leading "/" is part of the path:
+ * "//users" neither matches "/users" nor redirects to it.
  *
  * Thread-safety: register during boot, then only match; the registry is
  * not synchronised.
@@ -65,8 +66,8 @@ use KaririCode\Router\ValueObject\MatchContext;
  *     $router->fallback([ErrorController::class, 'notFound']);
  *     $router->match('GET', '/missing')->isFallback; // true
  *
- * References: ADR-001, ADR-002, ADR-005, ADR-006; SPEC-001 §2; RFC 9110
- * §9.3.2 (HEAD).
+ * References: ADR-001, ADR-002, ADR-005, ADR-006; SPEC-001 §2; RFC 3986
+ * §4.2 (a reference that starts with "//"); RFC 9110 §9.3.2 (HEAD).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.3.2
  *
@@ -293,18 +294,30 @@ final class RouteRegistry implements Router
         }
     }
 
-    /** The path to match: a leading "/" added and, under Normalize, trailing slashes dropped (the root stays "/"). */
+    /**
+     * The path to match: a leading "/" added only when it is missing and, under Normalize, trailing slashes
+     * dropped (the root stays "/"). An extra leading "/" stays: whoever reads the request's path sees it too.
+     */
     private function pathOf(string $uri): string
     {
-        $path = '/' . ltrim($uri, '/');
+        $path = str_starts_with($uri, '/') ? $uri : '/' . $uri;
 
-        return $this->trailingSlash === TrailingSlashPolicy::Normalize && $path !== '/' ? rtrim($path, '/') : $path;
+        if ($this->trailingSlash !== TrailingSlashPolicy::Normalize) {
+            return $path;
+        }
+
+        $trimmed = rtrim($path, '/');
+
+        return $trimmed === '' ? '/' : $trimmed;
     }
 
-    /** Under Redirect, the route the other trailing-slash spelling of $path matches, with that spelling to redirect to. */
+    /**
+     * Under Redirect, the route the other trailing-slash spelling of $path matches, with that spelling to redirect
+     * to; none for a path that starts with "//", which a browser would read as another host (RFC 3986 §4.2).
+     */
     private function redirect(string $method, string $path, MatchContext $context): ?MatchResult
     {
-        if ($this->trailingSlash !== TrailingSlashPolicy::Redirect || $path === '/') {
+        if ($this->trailingSlash !== TrailingSlashPolicy::Redirect || $path === '/' || str_starts_with($path, '//')) {
             return null;
         }
 

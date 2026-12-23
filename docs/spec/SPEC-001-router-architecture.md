@@ -35,7 +35,7 @@ This document specifies the model, the pattern syntax, matching, URL generation,
 Request flow:
 
 1. The adapter passes the method, the path without query string and, for routes bound to a host or a scheme, a `MatchContext`.
-2. `RouteRegistry::match()` adds a missing leading "/"; under `TrailingSlashPolicy::Normalize` it drops trailing slashes, keeping the root.
+2. `RouteRegistry::match()` adds a missing leading "/" and keeps an extra one (`//users` is not `/users`); under `TrailingSlashPolicy::Normalize` it drops trailing slashes, keeping the root.
 3. The matcher tries the static map, then the expressions of that method. In each tier, routes bound to a host or a scheme come first and count only when the context meets their binding.
 4. On a hit, a `MatchResult` is returned. On a miss, `allowedMethods()` decides: a non-empty list throws `MethodNotAllowedException` (405). Otherwise `Redirect` tries the other trailing-slash spelling, then the fallback answers, and only then `RouteNotFoundException` (404) is thrown.
 
@@ -170,7 +170,7 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 
 ### 5.6 Trailing slash and fallback
 
-`TrailingSlashPolicy` is set on the registry. `Strict`, the default, keeps `/users` and `/users/` apart, as RFC 3986 does. `Normalize` drops trailing slashes before matching and keeps the root; `addRoute()` then rejects patterns ending with "/". `Redirect` handles a miss with no 405: when the other spelling matches for the same method and context, that route is returned with `$redirectTo` set to it. The adapter answers 301, or 308 to keep the method and body (RFC 9110 §15.4.2, §15.4.9). After that, a fallback set with `fallback()` answers the miss; a 405 always throws (ADR-006, Amendment).
+`TrailingSlashPolicy` is set on the registry. `Strict`, the default, keeps `/users` and `/users/` apart, as RFC 3986 does. `Normalize` drops trailing slashes before matching and keeps the root; `addRoute()` then rejects patterns ending with "/". `Redirect` handles a miss with no 405: when the other spelling matches for the same method and context, that route is returned with `$redirectTo` set to it; a path that starts with "//" is never redirected. The adapter answers 301, or 308 to keep the method and body (RFC 9110 §15.4.2, §15.4.9). After that, a fallback set with `fallback()` answers the miss; a 405 always throws (ADR-006, Amendment).
 
 ---
 

@@ -105,3 +105,14 @@ What 4.2.0 implements differs from the decision above in these points:
 3. **Fallback.** `fallback(handler, middleware = [])` takes middleware too. The flag is `MatchResult::$isFallback`, not a field of the route. The fallback is a `RouteEntry` with pattern "/" and the seven HTTP methods, listed for inspection only: it answers any method of any protocol. It is tried after the redirect, never registered in a matcher, never listed by `routes()` or `allowedMethods()`, and a later call replaces it. `ObservedRouter` reports a fallback as a miss with `RouteNotFoundException`, so `MatchStatistics` counts it as not found.
 4. **Caching.** Neither the policy nor the fallback is part of the cached route table: an application that skips registration when `CachedMatcher::isCached()` is true still sets both on every boot.
 5. **Complexity.** `MatchResult::__construct` now takes five optional, named parameters; `tools/complexity-baseline.json` accepts the breach with its reason.
+
+## Amendment (Unreleased, after 6.0.1): the leading slash
+
+Up to 6.0.1, `RouteRegistry::match()` dropped every leading "/" and wrote one back, so `//books` and `///books/1` matched `/books` and `/books/{id:int}`. The contract said otherwise: `match()` "adds a missing leading "/" and matches the path as given". A middleware that runs before the router and decides by the request's path sees `//books`, does not recognise it and lets it through, and the router then served the guarded route.
+
+1. **The path as given.** `match()` adds a leading "/" only when the path has none. An extra one is part of the path (RFC 3986 §3.3), under the three policies and with or without a cached table. The 405 follows the same path: `//books` is a 404, or the fallback, even when `/books` exists for other methods.
+2. **Normalize** still drops trailing slashes only: `//books/` is matched as `//books`. A path made only of slashes is the root.
+3. **Redirect** gives no redirect for a path that starts with "//". Its other spelling starts with "//" too, and in a `Location` that names another host (RFC 3986 §4.2). Collapsing the slashes would keep the target safe, but the policy corrects the trailing slash, not the leading one. `$redirectTo` still always starts with a single "/".
+4. **A placeholder that crosses "/"** keeps the extra slash: with `/{path:any}`, `//a/b` gives `/a/b`, no longer `a/b`.
+
+**A fix, not a breaking change.** The documented contract does not change; the code did not follow it, with a security consequence. It goes in a patch release. An application whose clients send doubled leading slashes now answers 404 to them; it can collapse them in a middleware placed before every other one, so that all of them and the router read the same path.
