@@ -6,6 +6,24 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `RouteRegistry::match()` matches the path as given and adds a leading "/"
+  only when it is missing, as its contract says. It used to collapse the
+  leading slashes, so `//books` matched `/books`, and a middleware that runs
+  before the router and decides by the path could be bypassed with the
+  other spelling. `//books` is now a miss: the fallback or a 404, never a
+  405, under every `TrailingSlashPolicy` and with a cached table
+  (ADR-006, second amendment).
+
+### Fixed
+
+- `TrailingSlashPolicy::Redirect` gives no redirect for a path that starts
+  with "//": `//users/` used to redirect to `/users`. `redirectTo` still
+  always starts with a single "/", so it never names another host.
+- A placeholder that crosses "/" keeps an extra leading slash: with
+  `/{path:any}`, `//a/b` gives `/a/b` instead of `a/b`.
+
 ## [6.0.1] — 2026-12-18
 
 ### Fixed

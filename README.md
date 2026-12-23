@@ -169,7 +169,7 @@ $router->addRoute((new RouteEntry(['GET'], '/u/{name}', 'Profile'))->where('name
 
 An optional parameter the path leaves out takes its default. An expression must compile, may not capture (group with `(?:...)`) and may not use backtracking verbs such as `(*MARK)`, which the matcher reserves.
 
-Patterns match the raw path, without percent-decoding. A mistake fails when the route is defined, never on a request: `{id:\d+}`, `{user-id}`, a stray brace, a repeated name, a capturing expression, an optional part in the middle, a pattern without a leading "/", a second route for the same method, pattern, host and scheme, or a second route with the same name all throw `RouteCompilationException`.
+Patterns match the raw path, without percent-decoding: `match()` adds a leading "/" only when it is missing, so `//users` does not match `/users`. A mistake fails when the route is defined, never on a request: `{id:\d+}`, `{user-id}`, a stray brace, a repeated name, a capturing expression, an optional part in the middle, a pattern without a leading "/", a second route for the same method, pattern, host and scheme, or a second route with the same name all throw `RouteCompilationException`.
 
 A static route beats a pattern that also matches its path, whatever the order: `/users/new` wins over `/users/{id}`. Among patterns of one method, the first registered wins.
 

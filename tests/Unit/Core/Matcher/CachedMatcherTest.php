@@ -8,7 +8,9 @@ use KaririCode\Router\Core\Matcher\CachedMatcher;
 use KaririCode\Router\Core\Matcher\CompositeRouteMatcher;
 use KaririCode\Router\Core\Matcher\StaticMatcher;
 use KaririCode\Router\Core\RouteEntry;
+use KaririCode\Router\Core\RouteRegistry;
 use KaririCode\Router\Exception\RouteCompilationException;
+use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\Router\Exception\RouterCode;
 use KaririCode\Router\Tests\Fixture\InMemoryRouteCacheStore;
 use KaririCode\Router\ValueObject\MatchContext;
@@ -105,6 +107,34 @@ final class CachedMatcherTest extends TestCase
         self::assertSame([], $cached->allowedMethods('/users/7'));
         self::assertSame(['GET'], $cached->allowedMethods('/users/7', $tenant));
         self::assertSame(['POST'], $cached->allowedMethods('/users/7', $admin));
+    }
+
+    #[Test]
+    public function aWarmedTableKeepsAnExtraLeadingSlash(): void
+    {
+        $store = new InMemoryRouteCacheStore();
+        $composite = new CompositeRouteMatcher();
+        $composite->add(new RouteEntry(['POST'], '/books', 'store'));
+        $composite->add(new RouteEntry(['PATCH'], '/books/{id:int}', 'update'));
+        (new CachedMatcher($composite, $store))->warm();
+
+        $cached = new CachedMatcher(new CompositeRouteMatcher(), $store);
+        self::assertTrue($cached->isCached());
+        self::assertSame(['POST'], $cached->allowedMethods('/books'));
+        self::assertSame(['PATCH'], $cached->allowedMethods('/books/1'));
+        self::assertSame([], $cached->allowedMethods('//books'));
+        self::assertSame([], $cached->allowedMethods('///books/1'));
+
+        $router = new RouteRegistry($cached);
+        self::assertSame('store', $router->match('POST', 'books')->handler());
+
+        foreach ([['POST', '//books'], ['PATCH', '///books/1'], ['GET', '//books']] as [$method, $path]) {
+            try {
+                $router->match($method, $path);
+                self::fail('RouteNotFoundException expected for ' . $method . ' ' . $path);
+            } catch (RouteNotFoundException) {
+            }
+        }
     }
 
     #[Test]

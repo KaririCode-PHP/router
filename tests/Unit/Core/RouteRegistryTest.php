@@ -386,10 +386,63 @@ final class RouteRegistryTest extends TestCase
     #[Test]
     public function aRedirectNeverNamesAnotherHost(): void
     {
-        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))->get('/evil.example', 'page');
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
+            ->get('/', 'home')
+            ->get('/evil.example', 'page')
+            ->get('/files/{path:any}', 'file')
+            ->get('/{path:any}/', 'any');
 
-        self::assertSame('/evil.example', $router->match('GET', '//evil.example/')->redirectTo, 'one leading "/": a path, never a protocol-relative URL');
-        self::assertSame('/evil.example', $router->match('GET', '///evil.example//')->redirectTo);
+        self::assertSame('/pages/', $router->match('GET', '/pages')->redirectTo);
+
+        foreach (['//evil.example', '///evil.example', '//evil.example/x'] as $path) {
+            $this->assertMisses($router, 'GET', $path);
+        }
+
+        $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))->get('/', 'home')->get('/evil.example', 'page');
+
+        foreach (['//', '//evil.example/', '///evil.example//'] as $path) {
+            $this->assertMisses($router, 'GET', $path);
+        }
+    }
+
+    #[Test]
+    public function aMissingLeadingSlashIsAddedAndAnExtraOneIsKept(): void
+    {
+        foreach (TrailingSlashPolicy::cases() as $policy) {
+            $router = (new RouteRegistry(trailingSlash: $policy))
+                ->get('/', 'home')
+                ->get('/books', 'books')
+                ->post('/books', 'store')
+                ->get('/books/{id:int}', 'book');
+
+            self::assertSame('home', $router->match('GET', '')->handler());
+            self::assertSame('books', $router->match('GET', 'books')->handler());
+            self::assertSame(['id' => '1'], $router->match('GET', 'books/1')->parameters->all());
+
+            foreach (['//books', '///books', '//books/', '//books/1', '///books/1', '/books//1'] as $path) {
+                $this->assertMisses($router, 'GET', $path);
+                $this->assertMisses($router, 'POST', $path);
+                $this->assertMisses($router, 'DELETE', $path);
+            }
+        }
+    }
+
+    #[Test]
+    public function aPathParameterKeepsAnExtraLeadingSlash(): void
+    {
+        $router = (new RouteRegistry())->get('/{path:any}', 'file');
+
+        self::assertSame(['path' => 'a/b'], $router->match('GET', '/a/b')->parameters->all());
+        self::assertSame(['path' => '/a/b'], $router->match('GET', '//a/b')->parameters->all());
+    }
+
+    #[Test]
+    public function anExtraLeadingSlashReachesTheFallback(): void
+    {
+        $router = (new RouteRegistry())->get('/books', 'books')->fallback('NotFound');
+
+        self::assertTrue($router->match('GET', '//books')->isFallback);
+        self::assertTrue($router->match('DELETE', '//books')->isFallback, 'no route has the path, so it is no 405');
     }
 
     #[Test]
@@ -440,5 +493,19 @@ final class RouteRegistryTest extends TestCase
 
         self::assertSame('/users', $router->match('GET', '/users/')->redirectTo);
         self::assertTrue($router->match('GET', '/nowhere/')->isFallback);
+    }
+
+    /** No route has the path: neither a match, nor a 405, nor a redirect. */
+    private function assertMisses(RouteRegistry $router, string $method, string $path): void
+    {
+        try {
+            $router->match($method, $path);
+        } catch (RouteNotFoundException) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        self::fail('RouteNotFoundException expected for ' . $method . ' ' . $path);
     }
 }
