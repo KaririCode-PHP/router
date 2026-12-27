@@ -359,9 +359,9 @@ The 64 public types tagged `@api` are covered: within 6.x, a release does not re
 The quality toolchain is installed by [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) at the versions `devkit.php` pins, and runs with the configs at the root of this repository.
 
 ```bash
-# kcode 1.9.0, checked against its published SHA-256
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.0/kcode.phar.sha256
+# kcode 1.14.0, checked against its published SHA-256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.14.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.14.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 
 composer install   # runtime: kariricode/exception, kariricode/contract

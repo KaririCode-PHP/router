@@ -164,21 +164,32 @@ final class SpecConformanceTest extends TestCase
                     continue;
                 }
 
-                if ($property->isStatic()) {
-                    $found[] = $type->getName() . '::$' . $property->getName() . ': static state (§18, §29.2)';
-                }
-
-                if ($property->isPublic() && !self::isWriteProtected($property)) {
-                    $found[] = $type->getName() . '::$' . $property->getName() . ': public and writable';
-                }
-
-                if ($property->isReadOnly() && $property->hasHooks()) {
-                    $found[] = $type->getName() . '::$' . $property->getName() . ': hook on a readonly property (E-040)';
-                }
+                array_push($found, ...self::propertyStateViolations($property));
             }
         }
 
         self::assertSame([], $found);
+    }
+
+    /** @return list<string> */
+    private static function propertyStateViolations(ReflectionProperty $property): array
+    {
+        $found = [];
+        $name = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
+
+        if ($property->isStatic()) {
+            $found[] = $name . ': static state (§18, §29.2)';
+        }
+
+        if ($property->isPublic() && !self::isWriteProtected($property)) {
+            $found[] = $name . ': public and writable';
+        }
+
+        if ($property->isReadOnly() && $property->hasHooks()) {
+            $found[] = $name . ': hook on a readonly property (E-040)';
+        }
+
+        return $found;
     }
 
     #[Test]

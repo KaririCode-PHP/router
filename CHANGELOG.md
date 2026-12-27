@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt the signed, admitted DevKit 1.14.0 with first-party E-099
+  cognitive complexity checks, preserving the existing ceilings and analysis
+  scope. Remove the abandoned engineering dependency; no runtime changes.
+- Extract two conformance-test predicates to meet the existing cognitive
+  ceiling without changing the assertions or their coverage.
+
 ### Security
 
 - `RouteRegistry::match()` matches the path as given and adds a leading "/"
