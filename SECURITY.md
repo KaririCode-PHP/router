@@ -41,8 +41,9 @@ In scope:
 - a `redirectTo` that names another host: it is always a path with a single
   leading "/" (ADR-006);
 - client data (method, path, parameter values) appearing in an exception
-  message or in what `MatchObserver` receives;
-- a way to make `CachedMatcher` serve a table built for other routes, or
+  message, or the path in what `MatchObserver` receives for a miss;
+- a way to make `CachedMatcher`, when it has routes of its own to compare,
+  serve a table built for other routes, or
   `PhpFileStore` include a file it did not write.
 
 Out of scope, by design:
@@ -73,7 +74,7 @@ and what stays with the application. Requirement texts:
 | V2.2.1 positive input validation | 1 | built-in types and checked expressions are allowlists: a segment that does not fit is a 404 before any handler runs; no type accepts control characters, and invalid UTF-8 never matches | validate every value against the business rules | `RouteParameterTypeTest`, `RoutePatternTest` |
 | V5.3.2 trusted file paths | 1 | — | give `PhpFileStore` and `ArrayRouteLoader::loadFile()` paths of its own, never from a request | — |
 | V15.3.5 strict types | 2 | `strict_types` everywhere; parameters stay strings; `getInt()` converts only decimal integers that fit | — | `RouteParametersTest::getIntConvertsOnlyDecimalIntegers` |
-| V16.2.5 sensitive data in logs | 2 | observers and events receive the method and the route, never the path or its values | log no parameter values | `ObservedRouterTest` |
+| V16.2.5 sensitive data in logs | 2 | for a miss, observers and events receive the method and a failure without the path; for a match they receive the result, whose parameters and `redirectTo` come from the path | redact the parameters and `redirectTo` of a match before logging or exporting them | `ObservedRouterTest` |
 | V16.5.1 generic error messages | 2 | 404 and 405 messages carry no client data; definition errors name routes and patterns, quoted safely | map the exceptions to responses without their messages for clients | `RouterExceptionsTest::identifiersAreQuotedSafely` |
 
 ## Fail-closed verification

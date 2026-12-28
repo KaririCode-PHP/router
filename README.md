@@ -389,7 +389,7 @@ $statistics->averageDurationNs();
 $evented = new ObservedRouter($router, new EventDispatcherBridge($psr14Dispatcher)); // RouteMatched, RouteMissed events
 ```
 
-Observers get the method, the result or the failure and the duration, never the path. A fallback result is reported as a miss.
+For a match, observers get the result and the duration; for a miss, the method, a failure without the path, and the duration. The result of a match holds the parameters, which are parts of the path and may be personal data: redact them before you log or export them. A fallback result is reported as a miss.
 
 ## Middleware
 

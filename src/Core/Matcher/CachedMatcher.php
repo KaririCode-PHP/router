@@ -31,7 +31,9 @@ use KaririCode\Router\ValueObject\MatchContext;
  * matcher has routes of its own, the table is used only if its checksum
  * matches them, so a table left behind by an older deploy is ignored
  * instead of serving old routes. An application that skips registering
- * routes when isCached() is true gets the full saving.
+ * routes when isCached() is true gets the full saving, but then nothing is
+ * compared: clear() and warm() the table in every deploy, or the routes of
+ * the earlier one stay in service.
  *
  * Preconditions: warm() needs a CompositeRouteMatcher as the inner matcher,
  * handlers that are strings or [class, method] pairs (a Closure cannot be
