@@ -22,15 +22,10 @@ use Attribute;
  *
  * Example:
  *
- *     #[Controller('/api/v1/users', middleware: ['auth'], namePrefix: 'users.')]
- *     final class UserController
- *     {
- *         #[Route('/{id:int}', name: 'show')] // GET /api/v1/users/{id:int}, users.show
- *         public function show(): void {}
- *     }
- *
- *     #[Controller(host: '{tenant}.app.com', scheme: 'https')]
- *     final class DashboardController {}
+ * ```php
+ * $definition = new \KaririCode\Router\Attribute\Controller('/api', middleware: ['auth'], namePrefix: 'api.');
+ * assert($definition->prefix === '/api' && $definition->middleware === ['auth']);
+ * ```
  *
  * References: SPEC-001 §2.4; ADR-005; PHP attributes.
  *

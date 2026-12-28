@@ -23,9 +23,11 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  *
  * Example:
  *
- *     $listeners->listen(RouteMissed::class, static function (RouteMissed $event) use ($counter): void {
- *         $counter->increment($event->failure instanceof MethodNotAllowedException ? 'router.405' : 'router.404');
- *     });
+ * ```php
+ * $failure = \KaririCode\Router\Exception\RouteNotFoundException::forRequest();
+ * $event = new \KaririCode\Router\Event\RouteMissed('GET', $failure, 250);
+ * assert($event->failure === $failure && $event->durationNs === 250);
+ * ```
  *
  * References: PSR-14; ARFA 1.3 P5; RFC 9110 §15.5.5 and §15.5.6.
  *

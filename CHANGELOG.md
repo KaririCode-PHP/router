@@ -6,15 +6,24 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [6.0.3] — 2026-12-28
+
 ### Security
 
 - `RouteRegistry::match()` matches the path as given and adds a leading "/"
-  only when it is missing, as its contract says. It used to collapse the
-  leading slashes, so `//books` matched `/books`, and a middleware that runs
-  before the router and decides by the path could be bypassed with the
-  other spelling. `//books` is now a miss: the fallback or a 404, never a
-  405, under every `TrailingSlashPolicy` and with a cached table
-  (ADR-006, second amendment).
+  only when it is missing, as its contract says. It used to collapse doubled
+  leading slashes, so a route could match a path that a middleware before the
+  router had read as another one. Such a path is now a miss: the fallback or a
+  404, never a 405, under every `TrailingSlashPolicy` and with a cached table
+  (ADR-006, second amendment). Update if a middleware decides by the path. If
+  your clients send doubled leading slashes, collapse them in a middleware that
+  runs before every other one.
+- Without a base, `RouteUrlGenerator` never writes a path that starts with `//`,
+  which a browser reads as another host. Such a path starts with `/.//`: the
+  same path on this host (ADR-006, second amendment).
+- `TrailingSlashPolicy::Redirect` gives no redirect to a path that a browser may
+  read as the address of another host. Such a path is a miss. Update if you use
+  this policy with a route that starts with a placeholder.
 
 ### Fixed
 
@@ -23,6 +32,29 @@ All notable changes to this package are documented here. The format follows
   always starts with a single "/", so it never names another host.
 - A placeholder that crosses "/" keeps an extra leading slash: with
   `/{path:any}`, `//a/b` gives `/a/b` instead of `a/b`.
+
+### Changed
+
+- `kariricode/exception` 3.x is accepted beside 2.x.
+- Development only: CI runs KaririCode Devkit 1.15.0, and
+  `kcode test --group=fail-closed` runs the refusal tests as one group.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
+
+### Documentation
+
+- The docblock examples of the public types are complete programs that run.
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101). *Limits* says what the cached
+  route table does not serve.
+
+## [6.0.2] — 2026-12-20
+
+### Changed
+
+- Clarify supported versions and private vulnerability reporting; no runtime changes.
+  See the [published release](https://github.com/KaririCode-PHP/router/releases/tag/v6.0.2).
 
 ## [6.0.1] — 2026-12-18
 

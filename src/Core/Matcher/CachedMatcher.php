@@ -31,7 +31,9 @@ use KaririCode\Router\ValueObject\MatchContext;
  * matcher has routes of its own, the table is used only if its checksum
  * matches them, so a table left behind by an older deploy is ignored
  * instead of serving old routes. An application that skips registering
- * routes when isCached() is true gets the full saving.
+ * routes when isCached() is true gets the full saving, but then nothing is
+ * compared: clear() and warm() the table in every deploy, or the routes of
+ * the earlier one stay in service.
  *
  * Preconditions: warm() needs a CompositeRouteMatcher as the inner matcher,
  * handlers that are strings or [class, method] pairs (a Closure cannot be
@@ -47,13 +49,15 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $matcher = new CachedMatcher(new CompositeRouteMatcher(), new PhpFileStore($cacheDir . '/routes.php'));
- *     $router = new RouteRegistry($matcher);
- *
- *     if (!$matcher->isCached()) {
- *         require __DIR__ . '/routes.php'; // registers on $router
- *         $matcher->warm();
- *     }
+ * ```php
+ * // Use the documentation checkout's isolated in-memory route-cache fixture.
+ * $store = new \KaririCode\Router\Tests\Fixture\InMemoryRouteCacheStore();
+ * $matcher = new \KaririCode\Router\Core\Matcher\CachedMatcher(new \KaririCode\Router\Core\Matcher\CompositeRouteMatcher(), $store);
+ * $matcher->add(new \KaririCode\Router\Core\RouteEntry(['GET'], '/health', 'HealthCheck'));
+ * $matcher->warm();
+ * assert($store->saves === 1);
+ * assert($matcher->match('GET', '/health')?->handler() === 'HealthCheck');
+ * ```
  *
  * References: ADR-003 (route caching); SPEC-001 §5.3; the cached
  * dispatchers of nikic/FastRoute and Symfony's CompiledUrlMatcher.

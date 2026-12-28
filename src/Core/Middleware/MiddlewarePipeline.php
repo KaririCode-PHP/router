@@ -23,12 +23,12 @@ use KaririCode\Router\Contract\Middleware;
  *
  * Example:
  *
- *     $pipeline = new MiddlewarePipeline();
- *     $response = $pipeline->execute(
- *         [new RequireTenant(), new MeasureLatency()],
- *         static fn(array $context): array => ['tenant' => $context['tenant']],
- *         ['tenant' => 'acme'],
- *     );
+ * ```php
+ * $pipeline = new \KaririCode\Router\Core\Middleware\MiddlewarePipeline();
+ * // The fixture demonstrates the order of effects without external services.
+ * $middleware = new \KaririCode\Router\Tests\Fixture\TraceMiddleware('first');
+ * assert($pipeline->execute([$middleware], static fn (array $context) => $context['trace'] . 'handler', ['trace' => '']) === 'first>handler<first');
+ * ```
  *
  * References: ADR-002; PSR-15, the model it follows without PSR-7.
  *

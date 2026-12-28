@@ -40,10 +40,11 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $matcher = new RegexMatcher();
- *     $matcher->add(new RouteEntry(['GET'], '/users/{id:int}', 'users.show'));
- *     $matcher->add(new RouteEntry(['GET'], '/posts/{id}', 'posts.show'));
- *     $matcher->match('GET', '/posts/intro')?->parameters->get('id'); // 'intro'
+ * ```php
+ * $matcher = new \KaririCode\Router\Core\Matcher\RegexMatcher();
+ * $matcher->add(new \KaririCode\Router\Core\RouteEntry(['GET'], '/posts/{id}', 'posts.show'));
+ * assert($matcher->match('GET', '/posts/intro')?->parameters->get('id') === 'intro');
+ * ```
  *
  * References: ADR-001; ADR-005; SPEC-001 §5.2; PCRE2 branch reset and
  * backtracking control verbs; N. Popov, "Fast request routing using regular

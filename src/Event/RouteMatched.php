@@ -21,9 +21,12 @@ use KaririCode\Router\Core\MatchResult;
  *
  * Example:
  *
- *     $listeners->listen(RouteMatched::class, static function (RouteMatched $event) use ($histogram): void {
- *         $histogram->observe($event->durationNs / 1e6, ['route' => $event->result->routeName() ?? 'unnamed']);
- *     });
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->get('/health', 'HealthCheck', 'health');
+ * $event = new \KaririCode\Router\Event\RouteMatched($router->match('GET', '/health'), 250);
+ * assert($event->result->routeName() === 'health' && $event->durationNs === 250);
+ * ```
  *
  * References: PSR-14; ARFA 1.3 P5; KaririCode Spec V4.3.3 §16.3 (events
  * are past participles).

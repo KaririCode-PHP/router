@@ -25,12 +25,10 @@ namespace KaririCode\Router\ValueObject;
  *
  * Example:
  *
- *     $context = new MatchContext('Acme.App.com:8443', 'HTTPS');
- *     $context->host;   // 'acme.app.com'
- *     $context->scheme; // 'https'
- *     $context->hostParameters(new HostPattern('{tenant}.app.com'), 'https'); // ['tenant' => 'acme']
- *     $context->hostParameters(null, 'http');                                // null
- *     $router->match('GET', '/dashboard', $context);
+ * ```php
+ * $context = new \KaririCode\Router\ValueObject\MatchContext('Acme.App.com:8443', 'HTTPS');
+ * assert($context->host === 'acme.app.com' && $context->scheme === 'https');
+ * ```
  *
  * References: ADR-005 (host and scheme matching); RFC 9110 §7.2 (Host);
  * RFC 3986 §3.1 and §3.2.2; RFC 4343 (case-insensitive names).

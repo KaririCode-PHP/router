@@ -34,10 +34,10 @@ use KaririCode\Router\Exception\RouteCompilationException;
  *
  * Example:
  *
- *     $host = new HostPattern('{tenant}.app.com');
- *     $host->parameterNames;                 // ['tenant']
- *     $host->matchAgainst('acme.app.com');   // ['tenant' => 'acme']
- *     $host->matchAgainst('a.b.app.com');    // null
+ * ```php
+ * $pattern = new \KaririCode\Router\ValueObject\HostPattern('{tenant}.app.com');
+ * assert($pattern->matchAgainst('acme.app.com') === ['tenant' => 'acme']);
+ * ```
  *
  * References: ADR-005; RFC 1035 §2.3.1 (labels); RFC 4343 (case
  * insensitivity); RFC 9110 §7.2 (Host).

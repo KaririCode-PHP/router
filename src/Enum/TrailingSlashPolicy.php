@@ -29,9 +29,11 @@ namespace KaririCode\Router\Enum;
  *
  * Example:
  *
- *     $router = new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect);
- *     $router->get('/users', 'users.index');
- *     $router->match('GET', '/users/')->redirectTo; // '/users'
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry(trailingSlash: \KaririCode\Router\Enum\TrailingSlashPolicy::Redirect);
+ * $router->get('/users', 'Users');
+ * assert($router->match('GET', '/users/')->redirectTo === '/users');
+ * ```
  *
  * References: ADR-006 (trailing slash and fallback); RFC 3986 §3.3; RFC
  * 9110 §15.4.2 (301) and §15.4.9 (308), which obsolete RFC 7538.

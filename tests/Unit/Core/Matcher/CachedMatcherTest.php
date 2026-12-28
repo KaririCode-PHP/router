@@ -110,6 +110,7 @@ final class CachedMatcherTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aWarmedTableKeepsAnExtraLeadingSlash(): void
     {
         $store = new InMemoryRouteCacheStore();
@@ -188,6 +189,7 @@ final class CachedMatcherTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aStaleTableIsIgnored(): void
     {
         $store = new InMemoryRouteCacheStore();
@@ -202,6 +204,7 @@ final class CachedMatcherTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aChangedHandlerMakesTheTableStale(): void
     {
         $store = new InMemoryRouteCacheStore();
@@ -258,6 +261,7 @@ final class CachedMatcherTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aTableOfAnotherLayoutIsIgnored(): void
     {
         $store = new InMemoryRouteCacheStore();
@@ -283,6 +287,7 @@ final class CachedMatcherTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function warmRejectsAClosureHandler(): void
     {
         $composite = new CompositeRouteMatcher();
@@ -296,6 +301,7 @@ final class CachedMatcherTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function warmRejectsMetadataItCannotWriteOut(): void
     {
         $composite = new CompositeRouteMatcher();

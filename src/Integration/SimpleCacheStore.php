@@ -28,8 +28,14 @@ use Psr\SimpleCache\CacheInterface;
  *
  * Example:
  *
- *     $store = new SimpleCacheStore($psr16Cache, 'app.routes');
- *     $matcher = new CachedMatcher(new CompositeRouteMatcher(), $store);
+ * ```php
+ * // The documentation checkout provides a PSR-16 in-memory cache fixture.
+ * $cache = new \KaririCode\Router\Tests\Fixture\InMemorySimpleCache();
+ * $store = new \KaririCode\Router\Integration\SimpleCacheStore($cache, 'app.routes');
+ * $store->save(['example' => 42]);
+ * assert($store->load() === ['example' => 42]);
+ * $store->clear();
+ * ```
  *
  * References: PSR-16 §1.2 (keys); ADR-003; ADR-009; KaririCode Spec V4.3.3
  * §8.4 (the PSR boundary).

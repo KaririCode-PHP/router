@@ -35,6 +35,7 @@ final class ObservedRouterTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aMissIsReportedAndRethrown(): void
     {
         $observer = new RecordingObserver();

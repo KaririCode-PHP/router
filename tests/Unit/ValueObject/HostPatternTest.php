@@ -93,6 +93,7 @@ final class HostPatternTest extends TestCase
 
     #[Test]
     #[DataProvider('invalidHosts')]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function anInvalidHostFailsWhenTheRouteIsDefined(string $raw, RouterCode $code): void
     {
         try {

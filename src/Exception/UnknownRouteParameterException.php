@@ -26,8 +26,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `$route->where('slug', '[a-z]+')` on /users/{id} throws
- * named('/users/{id}', 'slug').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\UnknownRouteParameterException::named('/users/{id}', 'slug');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::UnknownParameter);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-004, ADR-010.

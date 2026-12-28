@@ -26,8 +26,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `new SimpleCacheStore($cache, 'routes:v1')` throws
- * outsidePortableSet('routes:v1').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\InvalidCacheKeyException::outsidePortableSet('routes:v1');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::InvalidCacheKey);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-003, ADR-009, ADR-010.

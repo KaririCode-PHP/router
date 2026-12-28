@@ -10,6 +10,7 @@ use KaririCode\Router\Exception\RouterCode;
 use KaririCode\Router\Exception\UnknownRouteNameException;
 use KaririCode\Router\Exception\UrlGenerationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -87,6 +88,7 @@ final class RouteUrlGeneratorTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aMissingParameterFails(): void
     {
         $this->expectException(UrlGenerationException::class);
@@ -97,6 +99,7 @@ final class RouteUrlGeneratorTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aValueThatBreaksItsTypeFailsWithoutEchoingIt(): void
     {
         try {
@@ -157,5 +160,21 @@ final class RouteUrlGeneratorTest extends TestCase
     {
         self::assertSame('/dashboard/billing?page=2', $this->generator->generate('dashboard', ['tenant' => 'acme', 'tab' => 'billing', 'page' => 2]));
         self::assertSame('https://acme.app.com/dashboard/billing', $this->generator->withBase('https://acme.app.com/')->generate('dashboard', ['tenant' => 'acme', 'tab' => 'billing']));
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aPathNeverNamesAnotherHost(): void
+    {
+        $router = (new RouteRegistry())->get('/{page:any}', 'page', 'page');
+        $generator = new RouteUrlGenerator($router);
+        $given = $router->match('GET', '//shop.example/login')->parameters->all();
+
+        self::assertSame('/.//shop.example/login', $generator->generate('page', $given));
+        self::assertSame('/.//shop.example/login?tab=1', $generator->generate('page', $given, ['tab' => '1']));
+        self::assertSame('/.//shop.example/login', $generator->withBase('/')->generate('page', $given));
+        self::assertSame('/app//shop.example/login', $generator->withBase('/app')->generate('page', $given));
+        self::assertSame('https://app.example//shop.example/login', $generator->withBase('https://app.example')->generate('page', $given));
+        self::assertSame('/shop.example/login', $generator->generate('page', ['page' => 'shop.example/login']));
     }
 }

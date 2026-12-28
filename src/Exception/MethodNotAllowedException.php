@@ -29,8 +29,12 @@ use KaririCode\Exception\NotFoundException;
  *
  * Side effects: none.
  *
- * Example: `$router->match('DELETE', '/users')` on a GET-only path throws
- * allowing(['GET']).
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\MethodNotAllowedException::allowing(['GET']);
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::MethodNotAllowed);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-007, ADR-010.

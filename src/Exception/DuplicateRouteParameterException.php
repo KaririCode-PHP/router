@@ -26,8 +26,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `new RoutePattern('/users/{id}/{id}')` throws
- * named('/users/{id}/{id}', 'id').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\DuplicateRouteParameterException::named('/users/{id}', 'id');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::DuplicateParameter);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-004, ADR-005, ADR-010.

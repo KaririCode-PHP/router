@@ -25,8 +25,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `new RouteEntry([], '/users', 'UserController')` throws
- * forRoute('/users').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\InvalidRouteMethodException::forRoute('/users');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::InvalidMethod);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-007, ADR-010.

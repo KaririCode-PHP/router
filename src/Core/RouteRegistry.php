@@ -39,7 +39,9 @@ use KaririCode\Router\ValueObject\MatchContext;
  * is set, instead of throwing RouteNotFoundException; a 405 always throws
  * (ADR-006). The policy and the fallback are not part of a cached route
  * table: set them on every boot. An extra leading "/" is part of the path:
- * "//users" neither matches "/users" nor redirects to it.
+ * "//users" neither matches "/users" nor redirects to it. Redirect also
+ * leaves a miss for a path that starts with `/\`, which a browser reads as
+ * `//`: $redirectTo never names another host.
  *
  * Thread-safety: register during boot, then only match; the registry is
  * not synchronised.
@@ -49,32 +51,30 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $router = new RouteRegistry();
- *     $router->get('/users/{id:int}', [UserController::class, 'show'], 'users.show')
- *         ->group('/admin', static function (RouteGroup $admin): void {
- *             $admin->get('/stats', [AdminController::class, 'stats'], 'stats');
- *         }, middleware: ['auth.admin'], namePrefix: 'admin.');
- *
- *     $router->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
- *         $tenant->get('/dashboard', [DashboardController::class, 'show'], 'dashboard');
- *     }, scheme: 'https');
- *
- *     $router->match('GET', '/users/42')->parameters->get('id'); // '42'
- *     $router->namedRoute('admin.stats')?->pattern;                // '/admin/stats'
- *     $router->match('GET', '/dashboard', new MatchContext('acme.app.com', 'https'))->parameters->get('tenant'); // 'acme'
- *
- *     $router->fallback([ErrorController::class, 'notFound']);
- *     $router->match('GET', '/missing')->isFallback; // true
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->get('/users/{id:int}', 'User', 'users.show');
+ * $result = $router->match('GET', '/users/42');
+ * assert($result->routeName() === 'users.show' && $result->parameters->getInt('id') === 42);
+ * ```
  *
  * References: ADR-001, ADR-002, ADR-005, ADR-006; SPEC-001 §2; RFC 3986
- * §4.2 (a reference that starts with "//"); RFC 9110 §9.3.2 (HEAD).
+ * §4.2 (a reference that starts with "//"); WHATWG URL, URL parsing (how a
+ * browser reads `\`, tabs and line breaks); RFC 9110 §9.3.2 (HEAD).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.3.2
+ * @see https://url.spec.whatwg.org/#url-parsing
  *
  * @api
  */
 final class RouteRegistry implements Router
 {
+    /**
+     * The start of a path that a browser reads as "//", so as another host: it takes "\" for "/" and drops tabs
+     * and line breaks (WHATWG URL).
+     */
+    private const string OTHER_HOST = '~^/[\t\n\r]*[/\\\\]~';
+
     /** @var list<RouteEntry> */
     private array $routes = [];
 
@@ -313,11 +313,11 @@ final class RouteRegistry implements Router
 
     /**
      * Under Redirect, the route the other trailing-slash spelling of $path matches, with that spelling to redirect
-     * to; none for a path that starts with "//", which a browser would read as another host (RFC 3986 §4.2).
+     * to; none for a path that a browser would read as another host, "//" or "/\" (RFC 3986 §4.2, WHATWG URL).
      */
     private function redirect(string $method, string $path, MatchContext $context): ?MatchResult
     {
-        if ($this->trailingSlash !== TrailingSlashPolicy::Redirect || $path === '/' || str_starts_with($path, '//')) {
+        if ($this->trailingSlash !== TrailingSlashPolicy::Redirect || $path === '/' || preg_match(self::OTHER_HOST, $path) === 1) {
             return null;
         }
 

@@ -57,6 +57,7 @@ final class ArrayRouteLoaderTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aMissingFileFails(): void
     {
         $this->expectException(RouteFileException::class);
@@ -66,6 +67,7 @@ final class ArrayRouteLoaderTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aFileThatReturnsNoArrayFails(): void
     {
         $this->expectException(RouteFileException::class);
@@ -110,6 +112,7 @@ final class ArrayRouteLoaderTest extends TestCase
      */
     #[Test]
     #[DataProvider('invalidDefinitions')]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function anInvalidEntryFailsWithItsPosition(array $definitions, string $message): void
     {
         try {

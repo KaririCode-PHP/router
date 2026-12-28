@@ -28,8 +28,12 @@ use KaririCode\Exception\RuntimeException;
  *
  * Side effects: none.
  *
- * Example: a PSR-16 cache whose set() answers false makes
- * `$store->save($table)` throw toCacheKey('kariricode.router.table').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\CacheWriteFailedException::toCacheKey('router.routes');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::CacheWriteFailed);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-003, ADR-009, ADR-010.

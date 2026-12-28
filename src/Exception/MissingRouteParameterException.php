@@ -26,8 +26,12 @@ use KaririCode\Exception\ValidationException;
  *
  * Side effects: none.
  *
- * Example: `$generator->generate('users.show')` throws
- * forRoute('users.show', 'id').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\MissingRouteParameterException::forRoute('users.show', 'id');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::MissingParameter);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-007, ADR-010.

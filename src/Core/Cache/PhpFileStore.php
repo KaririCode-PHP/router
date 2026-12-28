@@ -32,8 +32,17 @@ use KaririCode\Router\Exception\RouteCacheException;
  *
  * Example:
  *
- *     $store = new PhpFileStore(__DIR__ . '/var/cache/routes.php');
- *     $matcher = new CachedMatcher(new CompositeRouteMatcher(), $store);
+ * ```php
+ * $directory = sys_get_temp_dir() . '/router-example-' . bin2hex(random_bytes(8));
+ * $store = new \KaririCode\Router\Core\Cache\PhpFileStore($directory . '/routes.php');
+ * try {
+ *     $store->save(['example' => 42]);
+ *     assert($store->load() === ['example' => 42]);
+ * } finally {
+ *     $store->clear();
+ *     rmdir($directory);
+ * }
+ * ```
  *
  * References: ADR-003 (OPcache route caching); PHP manual, opcache_invalidate
  * and rename (atomic on POSIX).

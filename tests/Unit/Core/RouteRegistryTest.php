@@ -141,6 +141,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRejectedRouteLeavesTheRegistryUnchanged(): void
     {
         $router = (new RouteRegistry())->get('/a', 'a', 'name');
@@ -165,6 +166,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRouteRejectedForItsMethodsDoesNotClaimTheOthers(): void
     {
         $router = (new RouteRegistry())->get('/a', 'a');
@@ -274,6 +276,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function anotherHostsRoutesNeverTurnANotFoundIntoAMethodNotAllowed(): void
     {
         $router = (new RouteRegistry())
@@ -366,6 +369,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRedirectNeedsTheSameMethodAndContext(): void
     {
         $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
@@ -384,6 +388,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRedirectNeverNamesAnotherHost(): void
     {
         $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
@@ -405,7 +410,28 @@ final class RouteRegistryTest extends TestCase
         }
     }
 
+    /** A browser reads "\" as "/" and drops tabs and line breaks (WHATWG URL), so each path would name another host. */
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
+    public function aRedirectNeverStartsWithWhatABrowserReadsAsTwoSlashes(): void
+    {
+        $withoutSlash = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
+            ->get('/{page}', 'page')
+            ->get('/{path:regex([\s\S]+[^/])}', 'path');
+        $withSlash = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))->get('/{path:regex([\s\S]+)}/', 'path');
+
+        self::assertSame('/pages', $withoutSlash->match('GET', '/pages/')->redirectTo);
+        self::assertSame('/a\\b', $withoutSlash->match('GET', '/a\\b/')->redirectTo, 'a backslash further on is part of the path');
+        self::assertSame('/pages/', $withSlash->match('GET', '/pages')->redirectTo);
+
+        foreach (['/\\', '//', '\\', '\\/', '\\\\', '/\\/', '/\\\\', '//\\', "/\t/", "/\r\n\\"] as $start) {
+            $this->assertMisses($withoutSlash, 'GET', $start . 'evil.example/');
+            $this->assertMisses($withSlash, 'GET', $start . 'evil.example');
+        }
+    }
+
+    #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aMissingLeadingSlashIsAddedAndAnExtraOneIsKept(): void
     {
         foreach (TrailingSlashPolicy::cases() as $policy) {

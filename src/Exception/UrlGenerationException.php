@@ -22,11 +22,10 @@ namespace KaririCode\Router\Exception;
  *
  * Example:
  *
- *     try {
- *         $url = $generator->generate('users.show', $parameters);
- *     } catch (UrlGenerationException) {
- *         $url = '/';
- *     }
+ * ```php
+ * $failure = \KaririCode\Router\Exception\UnknownRouteNameException::named('missing');
+ * assert($failure instanceof \KaririCode\Router\Exception\UrlGenerationException);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *

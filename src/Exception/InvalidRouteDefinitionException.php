@@ -28,8 +28,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: an entry `'/users'` instead of an array at the root makes
- * `$loader->load([...])` throw entryNotAnArray(1, null).
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\InvalidRouteDefinitionException::entryNotAnArray(1, null);
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::InvalidRouteDefinition);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-007, ADR-010.

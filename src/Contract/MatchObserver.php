@@ -16,10 +16,10 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  * backend lives in that backend's package.
  *
  * Preconditions: exactly one method is called per match. Durations come
- * from the monotonic hrtime() clock, in nanoseconds. The path is not
- * passed: it is client data that may carry personal data, and a backend
- * that wants it can take it at the edge, where redaction rules live
- * (Spec V4.3.3 §23.7). The method is passed as the caller gave it, so a
+ * from the monotonic hrtime() clock, in nanoseconds. The path itself is
+ * not passed, but the result of a match holds its parameters and, for a
+ * redirect, $redirectTo: client data that may be personal, to redact before
+ * it is logged or exported (Spec V4.3.3 §23.7). The method is passed as the caller gave it, so a
  * metrics bridge should bound its label values. Implementations must not
  * throw: an exception propagates out of ObservedRouter::match().
  *
@@ -30,9 +30,14 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  *
  * Example:
  *
- *     $router = new ObservedRouter($registry, $statistics = new MatchStatistics());
- *     $router->match('GET', '/health');
- *     $statistics->matches; // 1
+ * ```php
+ * $registry = new \KaririCode\Router\Core\RouteRegistry();
+ * $registry->get('/health', 'HealthCheck');
+ * $observer = new \KaririCode\Router\Core\MatchStatistics();
+ * $router = new \KaririCode\Router\Core\ObservedRouter($registry, $observer);
+ * $router->match('GET', '/health');
+ * assert($observer->matches === 1);
+ * ```
  *
  * References: ARFA 1.3 P5; KaririCode Spec V4.3.3 §23.7 (PII in
  * telemetry); ADR-009; kariricode/processor-pipeline PipelineObserver, the

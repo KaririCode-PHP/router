@@ -25,8 +25,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `$matcher->warm()` with a route whose handler is a Closure
- * throws closureHandler($pattern).
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\UncacheableRouteException::closureHandler('/users');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::UncacheableRoute);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-003, ADR-010.

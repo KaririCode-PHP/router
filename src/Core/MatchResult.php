@@ -28,12 +28,13 @@ use KaririCode\Router\ValueObject\RouteParameters;
  *
  * Example:
  *
- *     $result = $router->match('GET', '/users/42');
- *     if ($result->redirectTo !== null) {
- *         return $redirect->to($result->redirectTo);
- *     }
- *     $handler = $resolver->resolve($result->handler());
- *     $response = $pipeline->execute($middleware, $handler, ['id' => $result->parameters->getInt('id')]);
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->get('/users/{id:int}', 'User', 'users.show');
+ * $result = $router->match('GET', '/users/42');
+ * assert($result->handler() === 'User' && $result->routeName() === 'users.show');
+ * assert($result->parameters->getInt('id') === 42);
+ * ```
  *
  * References: SPEC-001 §4 (match result); ADR-001; ADR-006 (redirect and
  * fallback results).

@@ -24,8 +24,14 @@ use KaririCode\Router\Exception\RouteCacheException;
  *
  * Example:
  *
- *     $matcher = new CachedMatcher(new CompositeRouteMatcher(), new PhpFileStore('/var/cache/routes.php'));
- *     $matcher->warm(); // calls save() with the compiled table
+ * ```php
+ * // The documentation checkout provides an in-memory RouteCacheStore fixture.
+ * $store = new \KaririCode\Router\Tests\Fixture\InMemoryRouteCacheStore();
+ * $store->save(['example' => 42]);
+ * assert($store->load() === ['example' => 42]);
+ * $store->clear();
+ * assert($store->load() === null);
+ * ```
  *
  * References: ADR-003 (route cache); ADR-009; PSR-16.
  *

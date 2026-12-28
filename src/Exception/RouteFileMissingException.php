@@ -25,8 +25,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `$loader->loadFile(__DIR__ . '/routes.php')` without the file
- * throws at($path).
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\RouteFileMissingException::at('routes.php');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::RouteFileMissing);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-007, ADR-010.

@@ -44,11 +44,11 @@ use KaririCode\Router\ValueObject\RoutePattern;
  *
  * Example:
  *
- *     $route = new RouteEntry(['GET'], '/users/{id:int}', [UserController::class, 'show'], name: 'users.show');
- *     $route->methods;              // ['GET']
- *     $route->matchUri('/users/7'); // ['id' => '7']
- *     $route->withPrefix('/api')->pattern; // '/api/users/{id:int}'
- *     $route->withInheritedHost('{tenant}.app.com', 'https')->hostPattern?->parameterNames; // ['tenant']
+ * ```php
+ * $route = new \KaririCode\Router\Core\RouteEntry(['GET'], '/users/{id:int}', 'User', name: 'users.show');
+ * assert($route->matchUri('/users/7') === ['id' => '7']);
+ * assert($route->withPrefix('/api')->pattern === '/api/users/{id:int}');
+ * ```
  *
  * References: ADR-002 (protocol-agnostic design); ADR-005 (host and
  * scheme); SPEC-001 §2; RFC 9110 §5.6.2 (token) and §9.1 (methods are

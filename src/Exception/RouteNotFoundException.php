@@ -29,7 +29,12 @@ use KaririCode\Exception\NotFoundException;
  *
  * Side effects: none.
  *
- * Example: `$router->match('GET', '/nowhere')` throws forRequest().
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\RouteNotFoundException::forRequest();
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::RouteNotFound);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-001, ADR-007, ADR-010.

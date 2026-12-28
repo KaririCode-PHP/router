@@ -164,21 +164,32 @@ final class SpecConformanceTest extends TestCase
                     continue;
                 }
 
-                if ($property->isStatic()) {
-                    $found[] = $type->getName() . '::$' . $property->getName() . ': static state (§18, §29.2)';
-                }
-
-                if ($property->isPublic() && !self::isWriteProtected($property)) {
-                    $found[] = $type->getName() . '::$' . $property->getName() . ': public and writable';
-                }
-
-                if ($property->isReadOnly() && $property->hasHooks()) {
-                    $found[] = $type->getName() . '::$' . $property->getName() . ': hook on a readonly property (E-040)';
-                }
+                array_push($found, ...self::propertyStateViolations($property));
             }
         }
 
         self::assertSame([], $found);
+    }
+
+    /** @return list<string> */
+    private static function propertyStateViolations(ReflectionProperty $property): array
+    {
+        $found = [];
+        $name = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
+
+        if ($property->isStatic()) {
+            $found[] = $name . ': static state (§18, §29.2)';
+        }
+
+        if ($property->isPublic() && !self::isWriteProtected($property)) {
+            $found[] = $name . ': public and writable';
+        }
+
+        if ($property->isReadOnly() && $property->hasHooks()) {
+            $found[] = $name . ': hook on a readonly property (E-040)';
+        }
+
+        return $found;
     }
 
     #[Test]
@@ -362,11 +373,11 @@ final class SpecConformanceTest extends TestCase
         /** @var array{require: array<string, string>, suggest: array<string, string>, extra: array{kariricode: array{arfa: array{version: string, level: int}, asvs: array{version: string, level: int}, spec: string}}} $composer */
         $composer = json_decode((string) file_get_contents(self::ROOT . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 
-        self::assertSame(['php' => '^8.4', 'kariricode/exception' => '^2.0'], $composer['require'], 'Spec V4.3.3 §31: coupling through the integrator packages');
+        self::assertSame(['php' => '^8.4', 'kariricode/exception' => '^2.0 || ^3.0'], $composer['require'], 'Spec V4.3.3 §31: coupling through the integrator packages');
         self::assertSame(['psr/event-dispatcher', 'psr/simple-cache'], array_keys($composer['suggest']));
         self::assertSame(['version' => '1.3', 'level' => 1], $composer['extra']['kariricode']['arfa'], '§29.3 G4');
         self::assertSame(['version' => '5.0', 'level' => 1], $composer['extra']['kariricode']['asvs'], '§29.3 G4');
-        self::assertSame('4.8.1', $composer['extra']['kariricode']['spec'], 'E-044');
+        self::assertSame('4.11.0', $composer['extra']['kariricode']['spec'], 'E-044');
     }
 
     #[Test]

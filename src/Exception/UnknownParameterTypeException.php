@@ -26,8 +26,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `new RoutePattern('/users/{id:number}')` throws
- * named('/users/{id:number}', 'number').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\UnknownParameterTypeException::named('/users/{id}', 'number');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::UnknownParameterType);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-004, ADR-010.

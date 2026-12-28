@@ -49,11 +49,11 @@ use KaririCode\Router\Exception\UnknownRouteParameterException;
  *
  * Example:
  *
- *     $pattern = new RoutePattern('/posts/{year:int}[/{slug:slug}]');
- *     $pattern->parameterNames;                         // ['year', 'slug']
- *     $pattern->matchAgainst('/posts/2026/hello-world'); // ['year' => '2026', 'slug' => 'hello-world']
- *     $pattern->matchAgainst('/posts/2026');            // ['year' => '2026']
- *     $pattern->matchAgainst('/posts/26a');             // null
+ * ```php
+ * $pattern = new \KaririCode\Router\ValueObject\RoutePattern('/posts/{year:int}[/{slug:slug}]');
+ * assert($pattern->matchAgainst('/posts/2026/hello-world') === ['year' => '2026', 'slug' => 'hello-world']);
+ * assert($pattern->matchAgainst('/posts/2026') === ['year' => '2026']);
+ * ```
  *
  * References: SPEC-001 §3; ADR-004 (optional parameters and expressions);
  * RFC 3986 §3.3 (path); PCRE2 named and positional groups; ADR-001

@@ -21,13 +21,16 @@ namespace KaririCode\Router\Contract;
  *
  * Example:
  *
- *     final class RequireTenant implements Middleware
+ * ```php
+ * $middleware = new class implements \KaririCode\Router\Contract\Middleware {
+ *     public function handle(array $context, callable $next): mixed
  *     {
- *         public function handle(array $context, callable $next): mixed
- *         {
- *             return isset($context['tenant']) ? $next($context) : ['error' => 'tenant required'];
- *         }
+ *         return isset($context['tenant']) ? $next($context) : 'tenant required';
  *     }
+ * };
+ * assert($middleware->handle(['tenant' => 'acme'], fn (array $context) => $context['tenant']) === 'acme');
+ * assert($middleware->handle([], fn () => 'not reached') === 'tenant required');
+ * ```
  *
  * References: ADR-002; PSR-15, the model it decouples from.
  *

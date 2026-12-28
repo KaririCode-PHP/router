@@ -27,8 +27,15 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * Example:
  *
- *     $router = new ObservedRouter($registry, new EventDispatcherBridge($dispatcher));
- *     $router->match('GET', '/health'); // dispatches RouteMatched
+ * ```php
+ * // The documentation checkout provides a PSR-14 recording dispatcher fixture.
+ * $dispatcher = new \KaririCode\Router\Tests\Fixture\RecordingDispatcher();
+ * $registry = new \KaririCode\Router\Core\RouteRegistry();
+ * $registry->get('/health', 'HealthCheck');
+ * $router = new \KaririCode\Router\Core\ObservedRouter($registry, new \KaririCode\Router\Integration\EventDispatcherBridge($dispatcher));
+ * $router->match('GET', '/health');
+ * assert($dispatcher->events[0] instanceof \KaririCode\Router\Event\RouteMatched);
+ * ```
  *
  * References: PSR-14; ARFA 1.3 P5; ADR-009; MatchObserver.
  *

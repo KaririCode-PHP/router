@@ -28,6 +28,7 @@ final class RouteParametersTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function getIntConvertsOnlyDecimalIntegers(): void
     {
         $parameters = new RouteParameters(['id' => '42', 'zero' => '0', 'text' => '42abc', 'huge' => '99999999999999999999', 'negative' => '-3']);

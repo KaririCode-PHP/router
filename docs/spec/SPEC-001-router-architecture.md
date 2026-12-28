@@ -170,7 +170,7 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 
 ### 5.6 Trailing slash and fallback
 
-`TrailingSlashPolicy` is set on the registry. `Strict`, the default, keeps `/users` and `/users/` apart, as RFC 3986 does. `Normalize` drops trailing slashes before matching and keeps the root; `addRoute()` then rejects patterns ending with "/". `Redirect` handles a miss with no 405: when the other spelling matches for the same method and context, that route is returned with `$redirectTo` set to it; a path that starts with "//" is never redirected. The adapter answers 301, or 308 to keep the method and body (RFC 9110 §15.4.2, §15.4.9). After that, a fallback set with `fallback()` answers the miss; a 405 always throws (ADR-006, Amendment).
+`TrailingSlashPolicy` is set on the registry. `Strict`, the default, keeps `/users` and `/users/` apart, as RFC 3986 does. `Normalize` drops trailing slashes before matching and keeps the root; `addRoute()` then rejects patterns ending with "/". `Redirect` handles a miss with no 405: when the other spelling matches for the same method and context, that route is returned with `$redirectTo` set to it; a path that a browser would read as another host is never redirected: one that starts with `//` or `/\`, or with a tab or a line break between the two characters (RFC 3986 §4.2, WHATWG URL). The adapter answers 301, or 308 to keep the method and body (RFC 9110 §15.4.2, §15.4.9). After that, a fallback set with `fallback()` answers the miss; a 405 always throws (ADR-006, Amendment).
 
 ---
 
@@ -183,7 +183,7 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 3. replaces each placeholder it writes with the parameter, else the route default, else throws `MissingRouteParameterException` (5020);
 4. checks the value against the placeholder's type or expression (`InvalidParameterValueException`, 5022) and percent-encodes it segment by segment, so a value that may hold "/" keeps it;
 5. appends the parameters the route names in neither its path nor its host, then `query`, as an RFC 3986 query string;
-6. prepends the base from `withBase()`; host parameters are the base's concern.
+6. prepends the base from `withBase()`; host parameters are the base's concern. Without a base, a path that would start with `//` starts with `/.//`: a browser reads the first as another host, and resolves the second to the same path on this one (RFC 3986 §4.2 and §5.2.4; ADR-006, amendment 6.0.3).
 
 ---
 

@@ -24,17 +24,18 @@ use KaririCode\Router\Core\NormalizedRequest;
  *
  * Example:
  *
- *     final class CliNormalizer implements RequestNormalizer
+ * ```php
+ * $normalizer = new class implements \KaririCode\Router\Contract\RequestNormalizer {
+ *     public function canNormalize(object $request): bool { return $request instanceof stdClass; }
+ *     public function normalize(object $request): \KaririCode\Router\Core\NormalizedRequest
  *     {
- *         public function canNormalize(object $request): bool { return $request instanceof CliInput; }
- *
- *         public function normalize(object $request): NormalizedRequest
- *         {
- *             assert($request instanceof CliInput);
- *
- *             return new NormalizedRequest('RUN', '/' . $request->command, $request);
- *         }
+ *         return new \KaririCode\Router\Core\NormalizedRequest('RUN', '/example', $request);
  *     }
+ * };
+ * $request = new stdClass();
+ * assert($normalizer->canNormalize($request));
+ * assert($normalizer->normalize($request)->original === $request);
+ * ```
  *
  * References: ADR-002 (protocol-agnostic design); tasks/todo.md (the V4.1
  * protocol packages); RFC 3986 §3.

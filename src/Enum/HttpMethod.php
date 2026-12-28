@@ -19,12 +19,15 @@ namespace KaririCode\Router\Enum;
  *
  * Example:
  *
- *     #[Route('/users', method: HttpMethod::Post)] // same route as method: 'POST'
+ * ```php
+ * $method = \KaririCode\Router\Enum\HttpMethod::Get;
+ * assert($method->value === 'GET' && $method->isSafe() && $method->isIdempotent());
+ * ```
  *
  * References: RFC 9110 §9 (methods) and §9.2 (safe and idempotent methods);
  * ADR-002 (protocol-agnostic design).
  *
- * @deprecated since 4.1: pass method strings ('GET', 'POST'); removed in 5.0.
+ * @deprecated since 4.1: pass method strings ('GET', 'POST'); still accepted by #[Route] in 6.x.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9
  *

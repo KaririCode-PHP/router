@@ -25,7 +25,12 @@ use KaririCode\Exception\NotFoundException;
  *
  * Side effects: none.
  *
- * Example: `$generator->generate('users.shwo')` throws named('users.shwo').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\UnknownRouteNameException::named('missing');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::UnknownRouteName);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-007, ADR-010.

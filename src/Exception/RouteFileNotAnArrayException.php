@@ -25,8 +25,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: a routes.php that returns null makes `$loader->loadFile($path)`
- * throw at($path).
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\RouteFileNotAnArrayException::at('routes.php');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::RouteFileInvalid);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-007, ADR-010.
