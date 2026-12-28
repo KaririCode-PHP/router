@@ -138,8 +138,8 @@ router depends on none of them.
 ## Requirements
 
 - PHP 8.4 or later.
-- [`kariricode/exception`](https://github.com/KaririCode-PHP/exception) ^2.0 or
-  ^3.0, which brings `kariricode/contract`. Composer installs both.
+- [`kariricode/exception`](https://github.com/KaririCode-PHP/exception) ^3.0,
+  which brings `kariricode/contract`. Composer installs both.
 - Optional: `psr/event-dispatcher` for PSR-14 events and `psr/simple-cache` for a
   route table in a PSR-16 cache, each with an implementation of your choice.
 
@@ -507,7 +507,7 @@ composer security  # audit of the runtime and the toolchain, secret scan
 - [QD-V480-COMPLIANCE: kariricode/router](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/router](docs/quality/QD-V460-COMPLIANCE.md)
 - [Quality report against Spec V4.3.3](docs/quality/QD-V433-COMPLIANCE.md)
-- [Compatibility record with kariricode/exception 2.x and 3.x](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md)
+- [Compatibility record with kariricode/exception 2.x and 3.x](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md): historical: the checks with `kariricode/exception` 2.x and 3.x, before 6.1.0 required 3.x
 - Reviews of the 4.0 code: [code review](docs/review/CODE-REVIEW-V4.0.md), [protocol gap analysis](docs/review/PROTOCOL-GAP-ANALYSIS-V4.0.md)
 - ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md), [010 one class per failure](docs/adr/ADR-010-one-class-per-failure.md)
 - [Upgrading to 6.0, to 5.0, from 4.1 and from the 4.0 code](UPGRADE.md)

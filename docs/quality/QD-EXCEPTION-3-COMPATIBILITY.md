@@ -1,5 +1,7 @@
 # Exception 3 compatibility evidence
 
+Historical record. From 6.1.0 on, the package requires `kariricode/exception` ^3.0 only.
+
 Scope: dependency compatibility only, based on
 `4832767dd7ee92fd9d3ef97f377604240ac48c72`.
 The production source, benchmark workload, instruction baseline and

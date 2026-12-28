@@ -21,7 +21,7 @@
     ],
     "require": {
         "php": "^8.4",
-        "kariricode/exception": "^2.0 || ^3.0"
+        "kariricode/exception": "^3.0"
     },
     "suggest": {
         "psr/event-dispatcher": "For Integration\\EventDispatcherBridge, which publishes match outcomes as PSR-14 events",

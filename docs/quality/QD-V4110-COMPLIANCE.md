@@ -1,7 +1,7 @@
 # QD-V4110-COMPLIANCE: kariricode/router
 
-Quality record of version 6.0.3 against KaririCode Specification 4.11.0 (§29.4).
-The gates ran on 2026-12-28 on revision [`1c7e9470f`](https://github.com/KaririCode-PHP/router/commit/1c7e9470f9b1a2f95601dee1192c81d53ebec4c7),
+Quality record of version 6.1.0 against KaririCode Specification 4.11.0 (§29.4).
+The gates ran on 2026-12-28 on revision [`1a7c745ee`](https://github.com/KaririCode-PHP/router/commit/1a7c745ee264824d9e8adf5ae2b784f42e375b67),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256
 `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`) and the tools locked in `devkit.lock`.
 The commits after it add these results and corrections of documents, and change nothing else.
@@ -41,23 +41,23 @@ Complexity accepts 5 legacy breaches (§13.2), listed in `tools/complexity-basel
 
 ## Reproduction
 
-[CI run 52353917293](https://github.com/KaririCode-PHP/router/actions/runs/52353917293) ran every check above except coverage and the instruction counts,
+[CI run 52392883210](https://github.com/KaririCode-PHP/router/actions/runs/52392883210) ran every check above except coverage and the instruction counts,
 which CI does not repeat. Coverage ran on the same revision in a container without network, with PCOV for lines and Xdebug for branches, PHP 8.4.27: `kcode test --coverage`, and PHPUnit with `--path-coverage`.
 The instruction counts ran in a container without network, with Valgrind 3.24.0 and PHP 8.4.28, the build of the baseline.
 
 ## Not automated
 
 An independent reviewer decided these gates on 2026-12-28, on revision
-`1c7e9470f9b1a2f95601dee1192c81d53ebec4c7`. The reviewer is an AI agent (Claude) that wrote
+`1a7c745ee264824d9e8adf5ae2b784f42e375b67`. The reviewer is an AI agent (Claude) that wrote
 none of the changes. Another such agent had reviewed the library in depth before.
 
 | Gate | Decision | What it rests on |
 |---|---|---|
-| G2, the content: C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6) | Accepted | The earlier review read the README, SECURITY.md, SPEC-001, ADR-006 and the CHANGELOG against the code. This review read every line changed since then, the 6.0.3 CHANGELOG section and the opening, features and limits of the README, and corrected two sentences about generated URLs that ignored a base given with a trailing slash. |
-| G3: a manual review for P0 issues | Accepted, no P0 | No critical defect was found, and no source file changed since the earlier review, which generated 6,858 URLs from hostile values without one that left the host. This review tried doubled slashes, backslashes and tabs under the three trailing-slash policies, and URL generation with four kinds of base. |
-| G4: the declared levels have evidence | Accepted | The declared levels, ARFA 1.3 level 1 and ASVS 5.0 level 1, are the same in composer.json, the README and SECURITY.md. The ASVS rows were checked by the earlier review; this one checked the new remediation targets (V15.1.1) and narrowed row V1.2.2 to URLs without a base. |
+| G2, the content: C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6) | Accepted | An earlier review accepted the documentation of 6.0.3. This review read every line that changed since then, compared the version and the required kariricode/exception ^3.0 in all documents, and corrected two texts: the changelog now says what an application does that still needs 2.x, and SPEC-001 names version 3 of the family bases instead of 2.0. |
+| G3: a manual review for P0 issues | Accepted, no P0 | An earlier manual review of 6.0.3 found no critical defect, and no file under src/ has changed since then. This review found no use of the exception classes that Exception 3.0 replaced, built the exceptions of all 40 named constructors of the package with kariricode/exception 2.2.2 and 3.0.1, and caused twelve failures of registration, matching, URL generation, route files and the route cache: class, families, code and message are the same with both. |
+| G4: the declared levels have evidence | Accepted | ARFA 1.3 level 1 and ASVS 5.0 level 1 are the same in composer.json, the README and SECURITY.md. An earlier review accepted the evidence for 6.0.3, and it has not changed since: the only test that changed expects the new range of kariricode/exception. |
 
 The decision covers the commits after that revision as well: they add 2 corrections of documents in the reviewer's own words and this record,
 and change nothing else.
 
-The review did not run the full test suite, the static analysis or the instruction measurements; the gates of this record cover them. A base given to the constructor of RouteUrlGenerator keeps its trailing slash, while withBase() removes it: give the base without one, or use withBase(). A custom expression that closes its own group fails with a TypeError when the route is defined, instead of the documented exception. Host placeholders and the path values "." and ".." stay for the application to check, as the README limits say.
+The review did not repeat the full test suite, the static analysis or the mutation testing; the gates of this record cover them. The limits of 6.0.3 remain. A base given to the constructor of RouteUrlGenerator keeps its trailing slash, while withBase() removes it, and a custom expression that closes its own group fails with a TypeError when the route is defined. Host placeholders and the path values "." and ".." stay for the application to check.
