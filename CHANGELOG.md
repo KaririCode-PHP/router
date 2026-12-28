@@ -18,9 +18,9 @@ All notable changes to this package are documented here. The format follows
   (ADR-006, second amendment). Update if a middleware decides by the path. If
   your clients send doubled leading slashes, collapse them in a middleware that
   runs before every other one.
-- `RouteUrlGenerator` never writes a path that starts with `//`, which a
-  browser reads as another host. Without a base, such a path starts with
-  `/.//`: the same path on this host (ADR-006, second amendment).
+- Without a base, `RouteUrlGenerator` never writes a path that starts with `//`,
+  which a browser reads as another host. Such a path starts with `/.//`: the
+  same path on this host (ADR-006, second amendment).
 - `TrailingSlashPolicy::Redirect` gives no redirect to a path that a browser may
   read as the address of another host. Such a path is a miss. Update if you use
   this policy with a route that starts with a placeholder.
