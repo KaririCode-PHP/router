@@ -334,7 +334,7 @@ $router->match('GET', '/missing')->isFallback; // true: run it, answer 404
 | `Normalize` | match: trailing slashes are dropped first; patterns may not end with "/" |
 | `Redirect` | a result with `redirectTo` set to `/users`, for your adapter to redirect |
 
-The fallback answers any miss that is not a 405, after the redirect; `MethodNotAllowedException` still throws for a path that exists for other methods. Check `redirectTo` and `isFallback` before dispatching.
+The fallback answers any miss that is not a 405, after the redirect; `MethodNotAllowedException` still throws for a path that exists for other methods. Check `redirectTo` and `isFallback` before dispatching. A path that starts with `//` or `/\`, which a browser reads as another host, is never redirected.
 
 ## URL generation
 

@@ -28,6 +28,10 @@ All notable changes to this package are documented here. The format follows
   other spelling. `//books` is now a miss: the fallback or a 404, never a
   405, under every `TrailingSlashPolicy` and with a cached table
   (ADR-006, second amendment).
+- `TrailingSlashPolicy::Redirect` gives no redirect for a path that starts
+  with `/\`, or with a tab or a line break before a second `/` or `\`:
+  browsers read such a path as `//`, another host. With a route such as
+  `/{page}`, `/\evil.example/` used to redirect to `/\evil.example`.
 
 ### Fixed
 

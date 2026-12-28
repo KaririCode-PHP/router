@@ -39,7 +39,9 @@ In scope:
   meeting its binding, or another host's routes turning a 404 into a 405
   (ADR-005);
 - a `redirectTo` that names another host: it is always a path with a single
-  leading "/" (ADR-006);
+  leading "/" (ADR-006). A path that starts with `//`, with `/\`, which a
+  browser reads as `//`, or with a tab or a line break between the two
+  characters is never redirected;
 - client data (method, path, parameter values) appearing in an exception
   message, or the path in what `MatchObserver` receives for a miss;
 - a way to make `CachedMatcher`, when it has routes of its own to compare,
