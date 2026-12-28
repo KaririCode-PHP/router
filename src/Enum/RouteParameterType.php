@@ -23,9 +23,11 @@ namespace KaririCode\Router\Enum;
  *
  * Example:
  *
- *     RouteParameterType::tryFromString('int')?->pattern(); // '[0-9]+'
- *     RouteParameterType::tryFromString('integer');         // RouteParameterType::Int
- *     RouteParameterType::tryFromString('date');            // null: RoutePattern rejects it
+ * ```php
+ * $type = \KaririCode\Router\Enum\RouteParameterType::tryFromString('int');
+ * assert($type === \KaririCode\Router\Enum\RouteParameterType::Int);
+ * assert($type->pattern() === '[0-9]+');
+ * ```
  *
  * References: SPEC-001 §3 (pattern syntax); RFC 3986 §3.3 (path segments);
  * RFC 9562 §4 (UUID format); ADR-004 (expressions with regex(...)).

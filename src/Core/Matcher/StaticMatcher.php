@@ -28,9 +28,11 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $matcher = new StaticMatcher();
- *     $matcher->add(new RouteEntry(['GET', 'HEAD'], '/health', 'HealthCheck'));
- *     $matcher->match('HEAD', '/health')?->handler(); // 'HealthCheck'
+ * ```php
+ * $matcher = new \KaririCode\Router\Core\Matcher\StaticMatcher();
+ * $matcher->add(new \KaririCode\Router\Core\RouteEntry(['GET', 'HEAD'], '/health', 'HealthCheck'));
+ * assert($matcher->match('HEAD', '/health')?->handler() === 'HealthCheck');
+ * ```
  *
  * References: ADR-001 (composite matching); ADR-005 (host and scheme);
  * SPEC-001 §5.1.

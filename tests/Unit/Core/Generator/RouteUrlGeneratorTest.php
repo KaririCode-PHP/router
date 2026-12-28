@@ -87,6 +87,7 @@ final class RouteUrlGeneratorTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aMissingParameterFails(): void
     {
         $this->expectException(UrlGenerationException::class);
@@ -97,6 +98,7 @@ final class RouteUrlGeneratorTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aValueThatBreaksItsTypeFailsWithoutEchoingIt(): void
     {
         try {

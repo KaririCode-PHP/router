@@ -40,7 +40,7 @@ Because methods are strings, the same router serves HTTP verbs, gRPC operations 
 
 ## Requirements
 
-PHP 8.4 or later. The runtime needs only kariricode/exception, which brings kariricode/contract.
+PHP 8.4 or later. The runtime needs only kariricode/exception, which brings kariricode/contract. Optional PSR-14 and PSR-16 integrations use the corresponding interface packages. The documentation checkout supplies the pinned interfaces and isolated example fixtures; no server, external cache or dispatcher is needed to execute its API reference examples.
 
 ## Installation
 
@@ -50,22 +50,37 @@ composer require kariricode/router
 
 ## Usage
 
+After installing the package in a Composer project, save this example as
+`routes.php` at the project root and run `php -d zend.assertions=1 -d assert.exception=1 routes.php`.
+The handlers are application identifiers; no HTTP server or controller
+implementation is needed to resolve a route.
+
 ```php
+<?php
+
+declare(strict_types=1);
+
 use KaririCode\Router\Core\Generator\RouteUrlGenerator;
 use KaririCode\Router\Core\RouteRegistry;
 
+require_once 'vendor/autoload.php';
+
 $router = new RouteRegistry();
-$router->get('/users', [UserController::class, 'index'], 'users.index')
-    ->get('/users/{id:int}', [UserController::class, 'show'], 'users.show')
-    ->post('/users', [UserController::class, 'store'], 'users.store');
+$router->get('/users', 'UserIndex', 'users.index')
+    ->get('/users/{id:int}', 'UserShow', 'users.show')
+    ->post('/users', 'UserStore', 'users.store');
 
 $result = $router->match('GET', '/users/42');
-$result->handler();                  // [UserController::class, 'show']
-$result->parameters->getInt('id');   // 42
-$result->routeName();                // 'users.show'
+assert($result->handler() === 'UserShow');
+assert($result->parameters->getInt('id') === 42);
+assert($result->routeName() === 'users.show');
 
-(new RouteUrlGenerator($router))->generate('users.show', ['id' => 42]); // '/users/42'
+$url = (new RouteUrlGenerator($router))->generate('users.show', ['id' => 42]);
+assert($url === '/users/42');
+echo $url . PHP_EOL;
 ```
+
+Expected output: `/users/42`.
 
 The handler is a definition: the router never calls it. Your dispatcher resolves `'Controller::action'`, `[Controller::class, 'action']`, a service id or a Closure.
 
@@ -338,7 +353,7 @@ try {
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). The historical [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) records the 6.0.1 release; the [6.0.3 candidate quality record](docs/quality/QD-V4103-COMPLIANCE.md) identifies its own measured scope and remaining admission controls. Earlier records stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|

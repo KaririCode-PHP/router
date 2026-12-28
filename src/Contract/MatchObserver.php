@@ -30,9 +30,14 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  *
  * Example:
  *
- *     $router = new ObservedRouter($registry, $statistics = new MatchStatistics());
- *     $router->match('GET', '/health');
- *     $statistics->matches; // 1
+ * ```php
+ * $registry = new \KaririCode\Router\Core\RouteRegistry();
+ * $registry->get('/health', 'HealthCheck');
+ * $observer = new \KaririCode\Router\Core\MatchStatistics();
+ * $router = new \KaririCode\Router\Core\ObservedRouter($registry, $observer);
+ * $router->match('GET', '/health');
+ * assert($observer->matches === 1);
+ * ```
  *
  * References: ARFA 1.3 P5; KaririCode Spec V4.3.3 §23.7 (PII in
  * telemetry); ADR-009; kariricode/processor-pipeline PipelineObserver, the

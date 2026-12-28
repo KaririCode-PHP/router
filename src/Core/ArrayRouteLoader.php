@@ -48,9 +48,11 @@ use KaririCode\Router\Exception\RouteFileNotAnArrayException;
  *
  * Example:
  *
- *     foreach ((new ArrayRouteLoader())->loadFile(__DIR__ . '/config/routes.php') as $route) {
- *         $router->addRoute($route);
- *     }
+ * ```php
+ * $loader = new \KaririCode\Router\Core\ArrayRouteLoader();
+ * $routes = $loader->load([['GET', '/health', 'HealthCheck', 'health']]);
+ * assert(count($routes) === 1 && $routes[0]->name === 'health');
+ * ```
  *
  * References: SPEC-001 §2.5 (route files); ADR-002; ADR-005; ADR-009.
  *

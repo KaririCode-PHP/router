@@ -22,11 +22,10 @@ namespace KaririCode\Router\Exception;
  *
  * Example:
  *
- *     try {
- *         $routes = $loader->loadFile(__DIR__ . '/config/routes.php');
- *     } catch (RouteFileException $e) {
- *         exit($e->getMessage());
- *     }
+ * ```php
+ * $failure = \KaririCode\Router\Exception\RouteFileMissingException::at('routes.php');
+ * assert($failure instanceof \KaririCode\Router\Exception\RouteFileException);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *

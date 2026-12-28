@@ -26,8 +26,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `(new CachedMatcher($customMatcher, $store))->warm()` throws
- * notComposite().
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\UncacheableMatcherException::notComposite();
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::UncacheableMatcher);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-003, ADR-010.

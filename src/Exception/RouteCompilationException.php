@@ -28,11 +28,10 @@ namespace KaririCode\Router\Exception;
  *
  * Example:
  *
- *     try {
- *         $registry->add($route);
- *     } catch (RouteCompilationException $e) {
- *         $log->error($e->getMessage());
- *     }
+ * ```php
+ * $failure = \KaririCode\Router\Exception\InvalidRouteMethodException::forRoute('/health');
+ * assert($failure instanceof \KaririCode\Router\Exception\RouteCompilationException);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *

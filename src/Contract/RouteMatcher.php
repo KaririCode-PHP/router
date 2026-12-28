@@ -29,10 +29,11 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $matcher = new CompositeRouteMatcher();
- *     $matcher->add(new RouteEntry(['GET'], '/users/{id:int}', 'users.show'));
- *     $matcher->match('GET', '/users/7')?->parameters->get('id'); // '7'
- *     $matcher->allowedMethods('/users/7');                      // ['GET']
+ * ```php
+ * $matcher = new \KaririCode\Router\Core\Matcher\CompositeRouteMatcher();
+ * $matcher->add(new \KaririCode\Router\Core\RouteEntry(['GET'], '/users/{id:int}', 'users.show'));
+ * assert($matcher->match('GET', '/users/7')?->parameters->get('id') === '7');
+ * ```
  *
  * References: ADR-001 (composite matching); ADR-005 (host and scheme);
  * SPEC-001 §5.

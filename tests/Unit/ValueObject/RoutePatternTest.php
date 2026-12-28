@@ -74,6 +74,7 @@ final class RoutePatternTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aTrailingNewlineIsNotAMatch(): void
     {
         self::assertNull((new RoutePattern('/users/{id:int}'))->matchAgainst("/users/42\n"));
@@ -176,6 +177,7 @@ final class RoutePatternTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aBrokenExpressionLeavesNoPhpErrorBehind(): void
     {
         error_clear_last();
@@ -253,6 +255,7 @@ final class RoutePatternTest extends TestCase
 
     #[Test]
     #[DataProvider('invalidPatterns')]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function anInvalidPatternFailsWhenTheRouteIsDefined(string $raw, RouterCode $code, string $message): void
     {
         try {

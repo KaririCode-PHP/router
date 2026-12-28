@@ -20,11 +20,10 @@ namespace KaririCode\Router\Exception;
  *
  * Example:
  *
- *     try {
- *         $matcher->warm();
- *     } catch (RouteCacheException) {
- *         // serve from the uncompiled matcher
- *     }
+ * ```php
+ * $failure = \KaririCode\Router\Exception\CacheWriteFailedException::toCacheKey('router.routes');
+ * assert($failure instanceof \KaririCode\Router\Exception\RouteCacheException);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *

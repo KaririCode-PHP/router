@@ -24,13 +24,13 @@ use Closure;
  *
  * Example:
  *
- *     $router->group('/api/v1', static function (RouteGroup $api): void {
- *         $api->get('/users', 'users.index', 'users.index')
- *             ->group('/admin', static function (RouteGroup $admin): void {
- *                 $admin->get('/stats', 'admin.stats', 'stats');
- *             }, middleware: ['auth.admin'], namePrefix: 'admin.');
- *     }, middleware: ['auth.api'], namePrefix: 'api.');
- *     // GET /api/v1/admin/stats, named api.admin.stats, middleware auth.api then auth.admin
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->group('/api/v1', static function (\KaririCode\Router\Core\RouteGroup $group): void {
+ *     $group->get('/health', 'HealthCheck', 'health');
+ * }, namePrefix: 'api.');
+ * assert($router->match('GET', '/api/v1/health')->routeName() === 'api.health');
+ * ```
  *
  * References: SPEC-001 §2.3 (groups); ADR-005 (host and scheme); code
  * review BUG-004, which turned out to be a test that named its route

@@ -10,4 +10,7 @@ declare(strict_types=1);
 
 use KaririCode\Router\Core\RouteRegistry;
 
+// The optional PSR interfaces are pinned in the engineering toolchain.
+require_once dirname(__DIR__) . '/bootstrap.php';
+
 $router = new RouteRegistry();

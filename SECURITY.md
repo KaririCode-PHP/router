@@ -75,3 +75,17 @@ and what stays with the application. Requirement texts:
 | V15.3.5 strict types | 2 | `strict_types` everywhere; parameters stay strings; `getInt()` converts only decimal integers that fit | — | `RouteParametersTest::getIntConvertsOnlyDecimalIntegers` |
 | V16.2.5 sensitive data in logs | 2 | observers and events receive the method and the route, never the path or its values | log no parameter values | `ObservedRouterTest` |
 | V16.5.1 generic error messages | 2 | 404 and 405 messages carry no client data; definition errors name routes and patterns, quoted safely | map the exceptions to responses without their messages for clients | `RouterExceptionsTest::identifiersAreQuotedSafely` |
+
+## Fail-closed verification
+
+Run `kcode test --group=fail-closed` to execute the existing rejection,
+route-binding, redirect, cache-integrity and exception-message controls.
+The group selects the existing assertions; it does not alter their behaviour.
+This is one input to the independent owner-governed security verdict, not a
+substitute for all required providers or an admission claim.
+
+The project has not yet recorded a component-specific owner approval of the
+shared risk-based remediation targets (ASVS 5.0 V15.1.1) for this candidate;
+the Specification §24.6 reporting and handling obligations remain binding.
+The supplied owner policy and the exact revision's independent security
+receipt are required before closing G6.

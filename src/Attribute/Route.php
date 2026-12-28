@@ -23,9 +23,10 @@ use KaririCode\Router\Enum\HttpMethod;
  *
  * Example:
  *
- *     #[Route('/users/{id:int}', method: ['GET', 'HEAD'], name: 'users.show')]
- *     #[Route('/members/{id:int}', name: 'members.show')]
- *     public function show(): Response { ... }
+ * ```php
+ * $definition = new \KaririCode\Router\Attribute\Route('/users/{id:int}', method: ['GET', 'HEAD'], name: 'users.show');
+ * assert($definition->methods === ['GET', 'HEAD'] && $definition->name === 'users.show');
+ * ```
  *
  * References: SPEC-001 §2.4; ADR-002 (method strings); PHP attributes.
  *

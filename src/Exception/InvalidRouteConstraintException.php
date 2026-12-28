@@ -27,8 +27,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `new RoutePattern('/files/{name:regex((a|b))}')` throws
- * capturingGroup('/files/{name:regex((a|b))}', 'name').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\InvalidRouteConstraintException::emptyExpression('/users/{id}', 'id');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::InvalidConstraint);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-004, ADR-005, ADR-010.

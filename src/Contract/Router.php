@@ -34,9 +34,11 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $router->addRoute(new RouteEntry(['GET'], '/health', 'HealthCheck'));
- *     $router->match('GET', '/health')->handler(); // 'HealthCheck'
- *     $router->match('GET', '/dashboard', new MatchContext('acme.app.com', 'https'));
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->addRoute(new \KaririCode\Router\Core\RouteEntry(['GET'], '/health', 'HealthCheck'));
+ * assert($router->match('GET', '/health')->handler() === 'HealthCheck');
+ * ```
  *
  * References: ADR-002; ADR-005 (host and scheme); ADR-006 (trailing slash
  * and fallback); KaririCode Spec V4.3.3 §8.1 and errata E-036 (get throws,

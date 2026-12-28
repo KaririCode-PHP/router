@@ -33,11 +33,10 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $router->match('GET', '/missing');
- *     } catch (RouteNotFoundException $e) {
- *         assert($e->errorCode === RouterCode::RouteNotFound && $e->getCode() === 5010);
- *     }
+ * ```php
+ * $code = \KaririCode\Router\Exception\RouterCode::RouteNotFound;
+ * assert($code->value === 5010);
+ * ```
  *
  * References: KaririCode Spec V4.3.3 §8.4; kariricode/exception ErrorCode
  * and CODE-BLOCKS.md; ADR-007.

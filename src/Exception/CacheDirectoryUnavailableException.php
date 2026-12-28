@@ -26,8 +26,12 @@ use KaririCode\Exception\RuntimeException;
  *
  * Side effects: none.
  *
- * Example: `$store->save($table)` under a read-only parent throws
- * at('/var/cache/routes').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\CacheDirectoryUnavailableException::at('routes');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::CacheDirectoryUnavailable);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-003, ADR-010.

@@ -36,12 +36,12 @@ use KaririCode\Router\Exception\UnknownRouteNameException;
  *
  * Example:
  *
- *     $generator = new RouteUrlGenerator($router);
- *     $generator->generate('users.show', ['id' => 42]);                  // '/users/42'
- *     $generator->generate('files.show', ['path' => 'a b/c.txt']);       // '/files/a%20b/c.txt'
- *     $generator->generate('archive', ['year' => 2026]);                 // '/archive/2026' for /archive[/{year}[/{month}]]
- *     $generator->withBase('https://api.example.com')->generate('users.index', [], ['page' => '2']);
- *     // 'https://api.example.com/users?page=2'
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->get('/users/{id:int}', 'User', 'users.show');
+ * $generator = new \KaririCode\Router\Core\Generator\RouteUrlGenerator($router);
+ * assert($generator->generate('users.show', ['id' => 42], ['tab' => 'x']) === '/users/42?tab=x');
+ * ```
  *
  * References: RFC 3986 §2.1, §3.3 and §5.3; SPEC-001 §6; ADR-004
  * (optional parts); ADR-005 (host parameters).

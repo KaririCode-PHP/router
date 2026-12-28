@@ -65,6 +65,7 @@ final class MatchContextTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aSchemeIsMetOnlyByTheSameScheme(): void
     {
         self::assertSame([], (new MatchContext(scheme: 'https'))->hostParameters(null, 'https'));
@@ -73,6 +74,7 @@ final class MatchContextTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aHostYieldsItsParametersOrNull(): void
     {
         $tenant = new HostPattern('{tenant}.app.com');

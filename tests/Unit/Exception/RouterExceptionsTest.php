@@ -483,6 +483,7 @@ final class RouterExceptionsTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function identifiersAreQuotedSafely(): void
     {
         self::assertSame('[RO_5021] No route is named "a\nb".', UnknownRouteNameException::named("a\nb")->getMessage());

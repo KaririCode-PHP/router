@@ -28,11 +28,12 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $matcher = new CompositeRouteMatcher();
- *     $matcher->add(new RouteEntry(['GET'], '/users/new', 'users.create'));
- *     $matcher->add(new RouteEntry(['GET', 'DELETE'], '/users/{id}', 'users.item'));
- *     $matcher->match('GET', '/users/new')?->handler(); // 'users.create'
- *     $matcher->allowedMethods('/users/new');          // ['GET', 'DELETE']
+ * ```php
+ * $matcher = new \KaririCode\Router\Core\Matcher\CompositeRouteMatcher();
+ * $matcher->add(new \KaririCode\Router\Core\RouteEntry(['GET'], '/users/new', 'users.create'));
+ * $matcher->add(new \KaririCode\Router\Core\RouteEntry(['GET'], '/users/{id}', 'users.item'));
+ * assert($matcher->match('GET', '/users/new')?->handler() === 'users.create');
+ * ```
  *
  * References: ADR-001 (composite matching strategy); SPEC-001 §5.
  *

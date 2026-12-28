@@ -49,22 +49,12 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $router = new RouteRegistry();
- *     $router->get('/users/{id:int}', [UserController::class, 'show'], 'users.show')
- *         ->group('/admin', static function (RouteGroup $admin): void {
- *             $admin->get('/stats', [AdminController::class, 'stats'], 'stats');
- *         }, middleware: ['auth.admin'], namePrefix: 'admin.');
- *
- *     $router->host('{tenant}.app.com', static function (RouteGroup $tenant): void {
- *         $tenant->get('/dashboard', [DashboardController::class, 'show'], 'dashboard');
- *     }, scheme: 'https');
- *
- *     $router->match('GET', '/users/42')->parameters->get('id'); // '42'
- *     $router->namedRoute('admin.stats')?->pattern;                // '/admin/stats'
- *     $router->match('GET', '/dashboard', new MatchContext('acme.app.com', 'https'))->parameters->get('tenant'); // 'acme'
- *
- *     $router->fallback([ErrorController::class, 'notFound']);
- *     $router->match('GET', '/missing')->isFallback; // true
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->get('/users/{id:int}', 'User', 'users.show');
+ * $result = $router->match('GET', '/users/42');
+ * assert($result->routeName() === 'users.show' && $result->parameters->getInt('id') === 42);
+ * ```
  *
  * References: ADR-001, ADR-002, ADR-005, ADR-006; SPEC-001 §2; RFC 3986
  * §4.2 (a reference that starts with "//"); RFC 9110 §9.3.2 (HEAD).

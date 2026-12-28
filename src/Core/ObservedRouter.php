@@ -27,10 +27,14 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $statistics = new MatchStatistics();
- *     $router = new ObservedRouter($registry, $statistics);
- *     $router->match('GET', '/health');
- *     $statistics->averageDurationNs();
+ * ```php
+ * $registry = new \KaririCode\Router\Core\RouteRegistry();
+ * $registry->get('/health', 'HealthCheck');
+ * $observer = new \KaririCode\Router\Core\MatchStatistics();
+ * $router = new \KaririCode\Router\Core\ObservedRouter($registry, $observer);
+ * assert($router->match('GET', '/health')->handler() === 'HealthCheck');
+ * assert($observer->matches === 1);
+ * ```
  *
  * References: ARFA 1.3 P5 (continuous observability); ADR-006; ADR-009;
  * GoF Decorator.

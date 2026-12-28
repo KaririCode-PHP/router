@@ -47,13 +47,15 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $matcher = new CachedMatcher(new CompositeRouteMatcher(), new PhpFileStore($cacheDir . '/routes.php'));
- *     $router = new RouteRegistry($matcher);
- *
- *     if (!$matcher->isCached()) {
- *         require __DIR__ . '/routes.php'; // registers on $router
- *         $matcher->warm();
- *     }
+ * ```php
+ * // Use the documentation checkout's isolated in-memory route-cache fixture.
+ * $store = new \KaririCode\Router\Tests\Fixture\InMemoryRouteCacheStore();
+ * $matcher = new \KaririCode\Router\Core\Matcher\CachedMatcher(new \KaririCode\Router\Core\Matcher\CompositeRouteMatcher(), $store);
+ * $matcher->add(new \KaririCode\Router\Core\RouteEntry(['GET'], '/health', 'HealthCheck'));
+ * $matcher->warm();
+ * assert($store->saves === 1);
+ * assert($matcher->match('GET', '/health')?->handler() === 'HealthCheck');
+ * ```
  *
  * References: ADR-003 (route caching); SPEC-001 §5.3; the cached
  * dispatchers of nikic/FastRoute and Symfony's CompiledUrlMatcher.

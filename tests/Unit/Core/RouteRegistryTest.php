@@ -141,6 +141,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRejectedRouteLeavesTheRegistryUnchanged(): void
     {
         $router = (new RouteRegistry())->get('/a', 'a', 'name');
@@ -165,6 +166,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRouteRejectedForItsMethodsDoesNotClaimTheOthers(): void
     {
         $router = (new RouteRegistry())->get('/a', 'a');
@@ -274,6 +276,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function anotherHostsRoutesNeverTurnANotFoundIntoAMethodNotAllowed(): void
     {
         $router = (new RouteRegistry())
@@ -366,6 +369,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRedirectNeedsTheSameMethodAndContext(): void
     {
         $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
@@ -384,6 +388,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aRedirectNeverNamesAnotherHost(): void
     {
         $router = (new RouteRegistry(trailingSlash: TrailingSlashPolicy::Redirect))
@@ -406,6 +411,7 @@ final class RouteRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aMissingLeadingSlashIsAddedAndAnExtraOneIsKept(): void
     {
         foreach (TrailingSlashPolicy::cases() as $policy) {

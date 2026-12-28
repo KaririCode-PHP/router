@@ -23,10 +23,14 @@ use KaririCode\Router\Exception\RouteNotFoundException;
  *
  * Example:
  *
- *     $statistics = new MatchStatistics();
- *     $router = new ObservedRouter($registry, $statistics);
- *     // ... requests ...
- *     printf("%d hits, %d misses, %.0f ns on average\n", $statistics->matches, $statistics->misses(), $statistics->averageDurationNs());
+ * ```php
+ * $registry = new \KaririCode\Router\Core\RouteRegistry();
+ * $registry->get('/health', 'HealthCheck');
+ * $statistics = new \KaririCode\Router\Core\MatchStatistics();
+ * $router = new \KaririCode\Router\Core\ObservedRouter($registry, $statistics);
+ * $router->match('GET', '/health');
+ * assert($statistics->matches === 1 && $statistics->misses() === 0);
+ * ```
  *
  * References: ARFA 1.3 P5; ADR-009; MatchObserver; KaririCode Spec V4.3.3
  * §18 (asymmetric visibility instead of getters).

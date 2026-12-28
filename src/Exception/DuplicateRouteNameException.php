@@ -25,7 +25,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: two routes named users.show throw named('users.show').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\DuplicateRouteNameException::named('users.show');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::DuplicateRouteName);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-001, ADR-010.

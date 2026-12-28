@@ -27,16 +27,17 @@ use ReflectionMethod;
  *
  * Example:
  *
- *     #[Controller('/users', middleware: ['auth'], namePrefix: 'users.')]
- *     final class UserController
- *     {
- *         #[Route('/{id:int}', method: 'GET', name: 'show')]
- *         public function show(): void {}
- *     }
- *
- *     foreach ((new AttributeRouteLoader())->loadFromClass(UserController::class) as $route) {
- *         $router->addRoute($route); // GET /users/{id:int}, named users.show
- *     }
+ * ```php
+ * #[\KaririCode\Router\Attribute\Controller('/users', namePrefix: 'users.')]
+ * final class DocumentationUserController
+ * {
+ *     #[\KaririCode\Router\Attribute\Route('/{id:int}', name: 'show')]
+ *     public function show(): void {}
+ * }
+ * $loader = new \KaririCode\Router\Core\AttributeRouteLoader();
+ * $routes = $loader->loadFromClass(DocumentationUserController::class);
+ * assert(count($routes) === 1 && $routes[0]->name === 'users.show');
+ * ```
  *
  * References: PHP attributes (RFC "Attributes v2"); SPEC-001 §2.4.
  *

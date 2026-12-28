@@ -22,10 +22,10 @@ use Countable;
  *
  * Example:
  *
- *     $result = $router->match('GET', '/users/42');
- *     $result->parameters->get('id');      // '42'
- *     $result->parameters->getInt('id');   // 42
- *     $result->parameters->has('format');  // false
+ * ```php
+ * $parameters = new \KaririCode\Router\ValueObject\RouteParameters(['id' => '42']);
+ * assert($parameters->getInt('id') === 42 && !$parameters->has('format'));
+ * ```
  *
  * References: RFC 3986 §2.1 (percent-encoding) and §3.3; SPEC-001 §4.
  *

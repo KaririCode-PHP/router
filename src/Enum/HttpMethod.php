@@ -19,7 +19,10 @@ namespace KaririCode\Router\Enum;
  *
  * Example:
  *
- *     #[Route('/users', method: HttpMethod::Post)] // same route as method: 'POST'
+ * ```php
+ * $method = \KaririCode\Router\Enum\HttpMethod::Get;
+ * assert($method->value === 'GET' && $method->isSafe() && $method->isIdempotent());
+ * ```
  *
  * References: RFC 9110 §9 (methods) and §9.2 (safe and idempotent methods);
  * ADR-002 (protocol-agnostic design).

@@ -22,8 +22,11 @@ use KaririCode\Router\ValueObject\MatchContext;
  *
  * Example:
  *
- *     $request = $normalizer->normalize($serverRequest);
- *     $result = $router->match($request->method, $request->uri, $request->context);
+ * ```php
+ * $original = new stdClass();
+ * $request = new \KaririCode\Router\Core\NormalizedRequest('RUN', '/example', $original);
+ * assert($request->method === 'RUN' && $request->uri === '/example' && $request->original === $original);
+ * ```
  *
  * References: ADR-002 (protocol-agnostic design); ADR-005 (host and
  * scheme); RFC 3986 §3 (URI components).

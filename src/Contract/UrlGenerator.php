@@ -22,8 +22,12 @@ use KaririCode\Router\Exception\UrlGenerationException;
  *
  * Example:
  *
- *     $generator->generate('users.show', ['id' => 42]);               // '/users/42'
- *     $generator->generate('users.show', ['id' => 42], ['tab' => 'x']); // '/users/42?tab=x'
+ * ```php
+ * $router = new \KaririCode\Router\Core\RouteRegistry();
+ * $router->get('/users/{id:int}', 'User', 'users.show');
+ * $generator = new \KaririCode\Router\Core\Generator\RouteUrlGenerator($router);
+ * assert($generator->generate('users.show', ['id' => 42]) === '/users/42');
+ * ```
  *
  * References: RFC 3986 §2.1 (percent-encoding) and §5.3 (recomposition);
  * SPEC-001 §6.

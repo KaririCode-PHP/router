@@ -13,6 +13,8 @@ All notable changes to this package are documented here. The format follows
   scope. Remove the abandoned engineering dependency; no runtime changes.
 - Extract two conformance-test predicates to meet the existing cognitive
   ceiling without changing the assertions or their coverage.
+- Complete the executable public API reference and standalone onboarding, and
+  group existing rejection tests for the required fail-closed security check.
 
 ### Security
 
@@ -31,6 +33,13 @@ All notable changes to this package are documented here. The format follows
   always starts with a single "/", so it never names another host.
 - A placeholder that crosses "/" keeps an extra leading slash: with
   `/{path:any}`, `//a/b` gives `/a/b` instead of `a/b`.
+
+## [6.0.2] — 2026-12-20
+
+### Changed
+
+- Clarify supported versions and private vulnerability reporting; no runtime changes.
+  See the [published release](https://github.com/KaririCode-PHP/router/releases/tag/v6.0.2).
 
 ## [6.0.1] — 2026-12-18
 

@@ -25,7 +25,12 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: registering GET /users twice throws forMethod('GET', '/users').
+ * Example:
+ *
+ * ```php
+ * $failure = \KaririCode\Router\Exception\DuplicateRouteException::forMethod('GET', '/users');
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::DuplicateRoute);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-001, ADR-010.

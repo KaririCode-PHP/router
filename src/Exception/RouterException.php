@@ -26,11 +26,11 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $result = $router->match($method, $path);
- *     } catch (RouterException $e) {
- *         $code = $e->errorCode;
- *     }
+ * ```php
+ * $failure = \KaririCode\Router\Exception\RouteNotFoundException::forRequest();
+ * assert($failure instanceof \KaririCode\Router\Exception\RouterException);
+ * assert($failure->errorCode === \KaririCode\Router\Exception\RouterCode::RouteNotFound);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-007, ADR-010.
  *
