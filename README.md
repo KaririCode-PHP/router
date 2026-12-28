@@ -10,12 +10,22 @@
 
 Protocol-agnostic routing with typed parameters, URL generation and an OPcache-friendly compiled route table.
 
-The router resolves a method and a path, both plain strings, to the route that serves them: static paths through a hash map, paths with placeholders through a few combined PCRE expressions per method. Routes can be bound to a host such as `{tenant}.app.com` and to a scheme. Routes come from a fluent API, groups, PHP attributes or route files, and every definition is checked when it is registered. The compiled table can live in an OPcache file or a PSR-16 cache.
+An application has to decide which code answers a request, and that decision
+soon collects path parameters, groups, tenant hosts, redirects and links that
+must follow the routes. This library keeps those rules in one table: you define
+the routes, it tells you which one a method and a path belong to, and it builds
+the URLs back from the same definitions. Use it for a REST API with versioned
+groups, a multi-tenant site with one host per customer, a gateway that routes
+gRPC calls, or the front controller of an application without a framework.
 
-Because methods are strings, the same router serves HTTP verbs, gRPC operations (`UNARY`), WebSocket events (`SUBSCRIBE`) or CLI commands (`RUN`). Protocol packages such as kariricode/http provide a `RequestNormalizer` that turns their request into those two strings; the router depends on none of them.
+It needs no framework and no running service. It finds the route; your
+application, or a KaririCode protocol package, reads the request and runs the
+handler.
 
 ## Contents
 
+- [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -38,9 +48,100 @@ Because methods are strings, the same router serves HTTP verbs, gRPC operations 
 - [Changelog](#changelog)
 - [License](#license)
 
+## Overview
+
+You register routes at boot, then ask for a match with two strings, a method and
+a path. The answer holds the handler definition, the parameters, the middleware
+names and the route's name; the router never calls the handler. A mistake in a
+route fails when the route is defined, not on a request.
+
+Because the method is any string, `GET` is not special: a gRPC operation
+(`UNARY`), a WebSocket event (`SUBSCRIBE`) or a console command (`RUN`) is
+routed by the same table.
+
+| You want to | Use | See |
+|---|---|---|
+| route a REST API under `/api/v1` with shared middleware | groups | [Groups](#groups) |
+| keep each route next to its controller method | `#[Route]` and `#[Controller]` | [Attributes](#attributes) |
+| keep routes in configuration | route files | [Route files](#route-files) |
+| reject `/users/abc` before the handler runs | typed placeholders | [Pattern syntax](#pattern-syntax) |
+| give each customer a host such as `acme.app.com` | host patterns | [Hosts and schemes](#hosts-and-schemes) |
+| send visitors of `/users/` to `/users` | a trailing-slash policy | [Trailing slashes](#trailing-slashes-and-the-fallback-route) |
+| write links that follow the route definitions | the URL generator | [URL generation](#url-generation) |
+| avoid compiling the whole route table on every PHP-FPM request | the cached table | [Caching](#caching-the-compiled-table) |
+| measure matches, 404s and 405s | an observed router | [Observing matches](#observing-matches) |
+
+**Boundaries.** Your application resolves the handler and the middleware from
+their definitions, runs them, sends redirects and turns a miss into a 404 or
+405. Reading the native request is the work of an adapter: the KaririCode
+packages [http](https://github.com/KaririCode-PHP/http),
+[grpc](https://github.com/KaririCode-PHP/grpc),
+[websocket](https://github.com/KaririCode-PHP/websocket),
+[sse](https://github.com/KaririCode-PHP/sse),
+[graphql](https://github.com/KaririCode-PHP/graphql) and
+[console](https://github.com/KaririCode-PHP/console) each ship one, and the
+router depends on none of them.
+
+## Features
+
+**Defining routes**
+
+- **Four ways to register.** A fluent API, nested groups that share a prefix,
+  middleware and a name prefix, PHP attributes, and arrays or files that return
+  them. All of them fill the same table. [Defining routes](#defining-routes)
+- **Typed parameters.** Integer, slug, UUID, one segment, the rest of the path or
+  your own regular expression. A value that does not fit is a miss.
+  [Pattern syntax](#pattern-syntax)
+- **Optional parts and defaults.** `/archive[/{year:int}[/{month:int}]]` serves
+  three URLs with one route. [Pattern syntax](#pattern-syntax)
+- **Route data.** Each route may carry middleware names and free metadata for
+  your dispatcher. [Fluent API](#fluent-api-and-any-protocol)
+- **Early checks.** A malformed pattern, a duplicate route or a name used twice
+  throws at definition, with its own class and code. [Errors](#errors)
+
+**Matching**
+
+- **Static and dynamic paths.** Fixed paths are one hash lookup; paths with
+  placeholders are joined into combined PCRE expressions per method
+  ([ADR-001](docs/adr/ADR-001-composite-matching-strategy.md)). A fixed path
+  wins over a pattern. Another strategy implements `RouteMatcher`.
+- **Hosts and schemes.** A route may be bound to a host, with parameters in it,
+  and to a scheme. A request without that context never reaches a bound route.
+  [Hosts and schemes](#hosts-and-schemes)
+- **Trailing slashes.** Two different paths (the default), normalized, or a
+  redirect target. [Policies](#trailing-slashes-and-the-fallback-route)
+- **404, 405 and fallback.** A miss throws, and a wrong method throws with the
+  allowed methods; a fallback route can replace the 404.
+  [Fallback](#trailing-slashes-and-the-fallback-route)
+- **Any protocol.** Methods are plain strings, and an adapter implements
+  `RequestNormalizer` to read its native request.
+  [ADR-002](docs/adr/ADR-002-protocol-agnostic-design.md)
+
+**Around the match**
+
+- **URL generation.** Paths from a route name, with encoded values, a query
+  string and an optional base URL. A value that breaks the parameter's type is
+  refused. [URL generation](#url-generation)
+- **Cached route table.** Stored in a PHP file, which OPcache keeps in shared
+  memory, or in a PSR-16 cache; another store implements `RouteCacheStore`.
+  [Caching](#caching-the-compiled-table)
+- **Observation.** In-memory counters and average duration, PSR-14 events, or
+  your own `MatchObserver`. [Observing matches](#observing-matches)
+- **Middleware pipeline.** An optional runner that wraps a handler in middleware
+  over a context array, for any protocol. [Middleware](#middleware)
+
+| Integration | Optional package |
+|---|---|
+| PSR-14 events for matches and misses | `psr/event-dispatcher` and a dispatcher |
+| PSR-16 storage of the compiled table | `psr/simple-cache` and a cache |
+
 ## Requirements
 
-PHP 8.4 or later. The runtime needs only kariricode/exception (^2.0 or ^3.0), which brings kariricode/contract. Both the locked 2.x and released 3.0.0 resolutions were verified; see the [compatibility record](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md). Optional PSR-14 and PSR-16 integrations use the corresponding interface packages. The documentation checkout supplies the pinned interfaces and isolated example fixtures; no server, external cache or dispatcher is needed to execute its API reference examples.
+- PHP 8.4 or later.
+- [`kariricode/exception`](https://github.com/KaririCode-PHP/exception) ^2.0 or
+  ^3.0, which brings `kariricode/contract`. Composer installs both.
+- Optional: `psr/event-dispatcher` for PSR-14 events and `psr/simple-cache` for a
+  route table in a PSR-16 cache, each with an implementation of your choice.
 
 ## Installation
 
@@ -52,8 +153,8 @@ composer require kariricode/router
 
 After installing the package in a Composer project, save this example as
 `routes.php` at the project root and run `php -d zend.assertions=1 -d assert.exception=1 routes.php`.
-The handlers are application identifiers; no HTTP server or controller
-implementation is needed to resolve a route.
+The handlers are plain names; no HTTP server or controller is needed to resolve
+a route.
 
 ```php
 <?php
@@ -270,7 +371,7 @@ if (!$matcher->isCached()) {
 }
 ```
 
-With OPcache on, the table file is read from shared memory. `Integration\SimpleCacheStore` keeps the same table in any PSR-16 cache (`composer require psr/simple-cache` plus an implementation). A table written for other routes, or by 4.1 (format 1), is ignored; Closure handlers cannot be cached. The trailing-slash policy and the fallback are not part of the table: set them on every boot.
+With OPcache on, the table file is read from shared memory. `Integration\SimpleCacheStore` keeps the same table in any PSR-16 cache (`composer require psr/simple-cache` plus an implementation). A table in an older format is ignored, and so is a table written for other routes when the router has routes of its own to compare. The example above registers none once a table exists: run `clear()` and `warm()` in every deploy, and register the routes on every boot if you generate URLs ([Limits](#limits)). Closure handlers cannot be cached. The trailing-slash policy and the fallback are not part of the table: set them on every boot.
 
 ## Observing matches
 
@@ -304,6 +405,10 @@ $response = (new MiddlewarePipeline())->execute($middlewareInstances, $handler, 
 ## Limits
 
 - Routes with closure handlers, metadata holding objects or other unserializable values cannot be cached: `warm()` fails with `UncacheableRouteException` (a `RouteCompilationException`) ([ADR-003](docs/adr/ADR-003-opcache-route-caching.md)).
+- The cached table serves matches, not names. An application that skips registering its routes when `isCached()` is true gets an empty `routes()`, and URL generation fails with `UnknownRouteNameException`. Such an application also keeps serving the table of an earlier deploy until it is cleared or warmed again, because there are no routes to compare it with ([ADR-003](docs/adr/ADR-003-opcache-route-caching.md)).
+- Parameters are not percent-decoded: decode a value once, where you expect encoded data ([SECURITY.md](SECURITY.md#asvs-50-requirement-map)).
+- A host or scheme binding chooses a route; it does not authorize the request. The router does not check how costly your own regular expressions are ([SECURITY.md](SECURITY.md#scope)).
+- `MatchStatistics` counts in the memory of one process, so under PHP-FPM it covers one request. Send events or use your own observer to keep totals ([ADR-009](docs/adr/ADR-009-observers-and-psr-integration.md)).
 - `where()` exists on `RouteEntry` only: the registry's fluent methods return the registry, so `$router->get(...)->where(...)` does not work ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md), amendment 4.2.0).
 - A constraint expression may hold no capturing group and no backtracking verb `(*...)` (RO 5007) ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md)).
 - The router matches a method and a path from any protocol, but it does not serve requests: the HTTP, gRPC, WebSocket and SSE packages normalize their requests for it ([ADR-002](docs/adr/ADR-002-protocol-agnostic-design.md)).
@@ -353,7 +458,9 @@ try {
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). The historical [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) records the 6.0.1 release; the [6.0.3 candidate quality record](docs/quality/QD-V4103-COMPLIANCE.md) identifies its own measured scope and remaining admission controls. Earlier records stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4103-COMPLIANCE](docs/quality/QD-V4103-COMPLIANCE.md).
+
+The records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -371,14 +478,9 @@ The 64 public types tagged `@api` are covered: within 6.x, a release does not re
 
 ## Development
 
-The quality toolchain is installed by [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) at the versions `devkit.php` pins, and runs with the configs at the root of this repository.
+The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), which installs the versions that `devkit.php` pins and runs them with the configs at the root of this repository. Install once the `kcode` release that [ci.yml](.github/workflows/ci.yml) pins by version and SHA-256, then:
 
 ```bash
-# kcode 1.14.0, checked against its published SHA-256
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.14.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.14.0/kcode.phar.sha256
-sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
-
 composer install   # runtime: kariricode/exception, kariricode/contract
 kcode init         # toolchain into .kcode/
 composer check     # style, PHPStan max, Psalm 1, complexity, the three suites, mutation
@@ -399,9 +501,12 @@ composer security  # audit of the runtime and the toolchain, secret scan
 ## Documentation
 
 - [SPEC-001: router architecture](docs/spec/SPEC-001-router-architecture.md)
+- [QD-V4103-COMPLIANCE: kariricode/router](docs/quality/QD-V4103-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/router](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/router](docs/quality/QD-V460-COMPLIANCE.md)
 - [Quality report against Spec V4.3.3](docs/quality/QD-V433-COMPLIANCE.md)
+- [Compatibility record with kariricode/exception 2.x and 3.x](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md)
+- Reviews of the 4.0 code: [code review](docs/review/CODE-REVIEW-V4.0.md), [protocol gap analysis](docs/review/PROTOCOL-GAP-ANALYSIS-V4.0.md)
 - ADRs: [001 composite matching](docs/adr/ADR-001-composite-matching-strategy.md), [002 protocol-agnostic design](docs/adr/ADR-002-protocol-agnostic-design.md), [003 route cache](docs/adr/ADR-003-opcache-route-caching.md), [004 optional parts and expressions](docs/adr/ADR-004-optional-params-custom-constraints.md), [005 host and scheme](docs/adr/ADR-005-host-scheme-matching.md), [006 trailing slash and fallback](docs/adr/ADR-006-trailing-slash-and-fallback.md), [007 exceptions and codes](docs/adr/ADR-007-exception-families-and-code-block.md), [008 toolchain](docs/adr/ADR-008-toolchain-through-kcode.md), [009 observers and PSR integration](docs/adr/ADR-009-observers-and-psr-integration.md), [010 one class per failure](docs/adr/ADR-010-one-class-per-failure.md)
 - [Upgrading to 6.0, to 5.0, from 4.1 and from the 4.0 code](UPGRADE.md)
 

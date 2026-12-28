@@ -37,6 +37,12 @@ All notable changes to this package are documented here. The format follows
 - A placeholder that crosses "/" keeps an extra leading slash: with
   `/{path:any}`, `//a/b` gives `/a/b` instead of `a/b`.
 
+### Documentation
+
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101). *Limits* says what the cached
+  route table does not serve.
+
 ## [6.0.2] — 2026-12-20
 
 ### Changed
