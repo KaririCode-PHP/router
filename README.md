@@ -351,7 +351,7 @@ $generator->withBase('https://api.example.com')->generate('users.index', [], ['p
 $generator->generate('archive', ['year' => 2026]); // '/archive/2026' for /archive[/{year:int}[/{month:int}]]
 ```
 
-Optional parts are written down to the deepest one holding a parameter given with a value other than its default. Host parameters never go to the query string: put the host in `withBase()`.
+Optional parts are written down to the deepest one holding a parameter given with a value other than its default. Host parameters never go to the query string: put the host in `withBase()`. Without a base, a path never starts with `//`, which a browser reads as another host: it starts with `/.//`, the same path on this host.
 
 ## Caching the compiled table
 
@@ -410,6 +410,8 @@ $response = (new MiddlewarePipeline())->execute($middlewareInstances, $handler, 
 - A host or scheme binding chooses a route; it does not authorize the request. The router does not check how costly your own regular expressions are ([SECURITY.md](SECURITY.md#scope)).
 - `MatchStatistics` counts in the memory of one process, so under PHP-FPM it covers one request. Send events or use your own observer to keep totals ([ADR-009](docs/adr/ADR-009-observers-and-psr-integration.md)).
 - `where()` exists on `RouteEntry` only: the registry's fluent methods return the registry, so `$router->get(...)->where(...)` does not work ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md), amendment 4.2.0).
+- Several `{name:any}` placeholders in one pattern make a long path costly to match, and a path that reaches PCRE's limit counts as a miss: one per pattern is enough for most routes.
+- A host placeholder takes any character except `.`, and a path value may be `.` or `..`: check a tenant or a file name before you use it.
 - A constraint expression may hold no capturing group and no backtracking verb `(*...)` (RO 5007) ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md)).
 - The router matches a method and a path from any protocol, but it does not serve requests: the HTTP, gRPC, WebSocket and SSE packages normalize their requests for it ([ADR-002](docs/adr/ADR-002-protocol-agnostic-design.md)).
 

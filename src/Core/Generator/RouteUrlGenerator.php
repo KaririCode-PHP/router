@@ -27,6 +27,10 @@ use KaririCode\Router\Exception\UnknownRouteNameException;
  * $query, encoded per RFC 3986; host parameters are left to withBase(),
  * since the path does not carry them (ADR-005).
  *
+ * A browser reads a leading "//" as another host. Without a base, a path
+ * that would start that way is written "/.//…" instead: the browser drops
+ * the "/." and stays on this host (ADR-006, amendment 6.0.3).
+ *
  * Preconditions: the route is registered under that name. withBase()
  * prepends a scheme and host, or a base path, without its trailing "/".
  *
@@ -43,8 +47,8 @@ use KaririCode\Router\Exception\UnknownRouteNameException;
  * assert($generator->generate('users.show', ['id' => 42], ['tab' => 'x']) === '/users/42?tab=x');
  * ```
  *
- * References: RFC 3986 §2.1, §3.3 and §5.3; SPEC-001 §6; ADR-004
- * (optional parts); ADR-005 (host parameters).
+ * References: RFC 3986 §2.1, §3.3, §4.2 and §5.2.4; SPEC-001 §6; ADR-004
+ * (optional parts); ADR-005 (host parameters); ADR-006 (leading slashes).
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-2.1
  *
@@ -80,7 +84,9 @@ final readonly class RouteUrlGenerator implements UrlGenerator
         $extra = array_diff_key($parameters, array_flip($named));
         $queryString = http_build_query([...$extra, ...$query], '', '&', PHP_QUERY_RFC3986);
 
-        return $this->baseUri . $path . ($queryString === '' ? '' : '?' . $queryString);
+        $base = $this->baseUri === '' && str_starts_with($path, '//') ? '/.' : $this->baseUri;
+
+        return $base . $path . ($queryString === '' ? '' : '?' . $queryString);
     }
 
     /**

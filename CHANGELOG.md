@@ -6,19 +6,6 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-
-- Support kariricode/exception 3.x alongside 2.x, verified against both
-  dependency resolutions, including the unchanged instruction benchmark.
-
-- Adopt the signed DevKit 1.14.0 with first-party E-099
-  cognitive complexity checks, preserving the existing ceilings and analysis
-  scope. Remove the abandoned engineering dependency; no runtime changes.
-- Extract two conformance-test predicates to meet the existing cognitive
-  ceiling without changing the assertions or their coverage.
-- Complete the executable public API reference and standalone onboarding, and
-  group existing rejection tests for the required fail-closed security check.
-
 ### Security
 
 - `RouteRegistry::match()` matches the path as given and adds a leading "/"
@@ -27,7 +14,11 @@ All notable changes to this package are documented here. The format follows
   before the router and decides by the path could be bypassed with the
   other spelling. `//books` is now a miss: the fallback or a 404, never a
   405, under every `TrailingSlashPolicy` and with a cached table
-  (ADR-006, second amendment).
+  (ADR-006, second amendment). If your clients send doubled leading slashes,
+  collapse them in a middleware that runs before every other one.
+- `RouteUrlGenerator` never writes a path that starts with `//`, which a
+  browser reads as another host. Without a base, such a path starts with
+  `/.//`: the same path on this host (ADR-006, second amendment).
 - `TrailingSlashPolicy::Redirect` gives no redirect for a path that starts
   with `/\`, or with a tab or a line break before a second `/` or `\`:
   browsers read such a path as `//`, another host. With a route such as
@@ -41,8 +32,15 @@ All notable changes to this package are documented here. The format follows
 - A placeholder that crosses "/" keeps an extra leading slash: with
   `/{path:any}`, `//a/b` gives `/a/b` instead of `a/b`.
 
+### Changed
+
+- `kariricode/exception` 3.x is accepted beside 2.x.
+- Development only: CI runs KaririCode Devkit 1.14.0, and
+  `kcode test --group=fail-closed` runs the refusal tests as one group.
+
 ### Documentation
 
+- The docblock examples of the public types are complete programs that run.
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101). *Limits* says what the cached
   route table does not serve.
