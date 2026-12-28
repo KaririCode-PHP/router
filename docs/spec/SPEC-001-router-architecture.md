@@ -189,7 +189,7 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 
 ## 7. Errors
 
-Every failure is one final class on a family base of kariricode/exception 2.0: its private constructor fixes a `RouterCode` of block 5000–5099 (prefix RO), and each named constructor states one rule in a fixed text and builds the failure itself, so it reports the line that called it (ADR-007, ADR-010). A message names the rule and identifiers the application chose, never client data; what varies is typed data on the failure. `RouterException` takes every failure; the interfaces of the blocks take theirs.
+Every failure is one final class on a family base of kariricode/exception 3.x: its private constructor fixes a `RouterCode` of block 5000–5099 (prefix RO), and each named constructor states one rule in a fixed text and builds the failure itself, so it reports the line that called it (ADR-007, ADR-010). A message names the rule and identifiers the application chose, never client data; what varies is typed data on the failure. `RouterException` takes every failure; the interfaces of the blocks take theirs.
 
 | Code | Class | Block | Family | Named constructors |
 |---|---|---|---|---|
