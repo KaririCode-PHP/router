@@ -40,7 +40,7 @@ Because methods are strings, the same router serves HTTP verbs, gRPC operations 
 
 ## Requirements
 
-PHP 8.4 or later. The runtime needs only kariricode/exception, which brings kariricode/contract. Optional PSR-14 and PSR-16 integrations use the corresponding interface packages. The documentation checkout supplies the pinned interfaces and isolated example fixtures; no server, external cache or dispatcher is needed to execute its API reference examples.
+PHP 8.4 or later. The runtime needs only kariricode/exception (^2.0 or ^3.0), which brings kariricode/contract. Both the locked 2.x and released 3.0.0 resolutions were verified; see the [compatibility record](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md). Optional PSR-14 and PSR-16 integrations use the corresponding interface packages. The documentation checkout supplies the pinned interfaces and isolated example fixtures; no server, external cache or dispatcher is needed to execute its API reference examples.
 
 ## Installation
 

@@ -373,7 +373,7 @@ final class SpecConformanceTest extends TestCase
         /** @var array{require: array<string, string>, suggest: array<string, string>, extra: array{kariricode: array{arfa: array{version: string, level: int}, asvs: array{version: string, level: int}, spec: string}}} $composer */
         $composer = json_decode((string) file_get_contents(self::ROOT . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 
-        self::assertSame(['php' => '^8.4', 'kariricode/exception' => '^2.0'], $composer['require'], 'Spec V4.3.3 §31: coupling through the integrator packages');
+        self::assertSame(['php' => '^8.4', 'kariricode/exception' => '^2.0 || ^3.0'], $composer['require'], 'Spec V4.3.3 §31: coupling through the integrator packages');
         self::assertSame(['psr/event-dispatcher', 'psr/simple-cache'], array_keys($composer['suggest']));
         self::assertSame(['version' => '1.3', 'level' => 1], $composer['extra']['kariricode']['arfa'], '§29.3 G4');
         self::assertSame(['version' => '5.0', 'level' => 1], $composer['extra']['kariricode']['asvs'], '§29.3 G4');
