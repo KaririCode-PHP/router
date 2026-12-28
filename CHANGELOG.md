@@ -11,7 +11,7 @@ All notable changes to this package are documented here. The format follows
 - Support kariricode/exception 3.x alongside 2.x, verified against both
   dependency resolutions, including the unchanged instruction benchmark.
 
-- Adopt the signed, admitted DevKit 1.14.0 with first-party E-099
+- Adopt the signed DevKit 1.14.0 with first-party E-099
   cognitive complexity checks, preserving the existing ceilings and analysis
   scope. Remove the abandoned engineering dependency; no runtime changes.
 - Extract two conformance-test predicates to meet the existing cognitive

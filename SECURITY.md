@@ -84,11 +84,8 @@ and what stays with the application. Requirement texts:
 Run `kcode test --group=fail-closed` to execute the existing rejection,
 route-binding, redirect, cache-integrity and exception-message controls.
 The group selects the existing assertions; it does not alter their behaviour.
-This is one input to the independent owner-governed security verdict, not a
-substitute for all required providers or an admission claim.
+It is one of the checks of a release, not a substitute for the dependency
+audits, the secret scan and the static analysis.
 
-The project has not yet recorded a component-specific owner approval of the
-shared risk-based remediation targets (ASVS 5.0 V15.1.1) for this candidate;
-the Specification §24.6 reporting and handling obligations remain binding.
-The supplied owner policy and the exact revision's independent security
-receipt are required before closing G6.
+This policy sets no remediation deadline of its own (ASVS 5.0 V15.1.1).
+Reports are handled as Specification §24.6 says.
