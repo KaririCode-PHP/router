@@ -27,6 +27,24 @@ Report it privately through GitHub's
 or by e-mail to [security@kariricode.org](mailto:security@kariricode.org). Please do not open a public
 issue.
 
+## Risk-based remediation targets
+
+For supported releases, a confirmed vulnerability in this package, in a runtime
+dependency or in the tools that build a release is corrected within these
+calendar days, counted from the day its severity is confirmed (ASVS 5.0 V15.1.1):
+
+| Priority | Remediation target |
+|---|---|
+| Critical or actively exploited | Immediate triage; within 7 days |
+| High | Within 30 days |
+| Medium | Within 90 days |
+| Low | Within 180 days |
+
+They are targets, not guarantees. Specification §24.6 applies as well: a report is
+acknowledged within 7 days and triaged within 14, in private, and disclosure is
+coordinated. A stricter deadline of another policy comes first. An exception
+records its reason, the mitigation, an owner and an expiry date.
+
 ## Scope
 
 In scope:
@@ -88,6 +106,3 @@ route-binding, redirect, cache-integrity and exception-message controls.
 The group selects the existing assertions; it does not alter their behaviour.
 It is one of the checks of a release, not a substitute for the dependency
 audits, the secret scan and the static analysis.
-
-This policy sets no remediation deadline of its own (ASVS 5.0 V15.1.1).
-Reports are handled as Specification §24.6 says.

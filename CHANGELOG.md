@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [6.0.3] — 2026-12-28
+
 ### Security
 
 - `RouteRegistry::match()` matches the path as given and adds a leading "/"
@@ -34,8 +36,11 @@ All notable changes to this package are documented here. The format follows
 ### Changed
 
 - `kariricode/exception` 3.x is accepted beside 2.x.
-- Development only: CI runs KaririCode Devkit 1.14.0, and
+- Development only: CI runs KaririCode Devkit 1.15.0, and
   `kcode test --group=fail-closed` runs the refusal tests as one group.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
 ### Documentation
 
