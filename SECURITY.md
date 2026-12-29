@@ -81,6 +81,19 @@ Out of scope, by design:
   runs them; host and scheme bindings choose a route, they do not authorize
   the request.
 
+## Supply chain
+
+- The runtime dependency is `kariricode/exception` (the bases of the exceptions), which
+  brings `kariricode/contract`. The application installs `psr/event-dispatcher` and
+  `psr/simple-cache` for events and for a route table in a cache
+  ([Requirements](README.md#requirements)).
+- `composer.lock` and `devkit.lock` are committed. `composer security` audits the
+  runtime and the toolchain, scans the tree for secrets and runs the fail-closed tests.
+- `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build artifact.
+- CI checks the SHA-256 of KaririCode DevKit before it runs, pins every action by its
+  full commit SHA and runs the dependency review on pull requests.
+- Each release is a signed tag (Specification 4.11.0 §32.2).
+
 ## ASVS 5.0 requirement map
 
 The target is level 1 (`extra.kariricode.asvs`). ASVS verifies
