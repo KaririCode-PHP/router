@@ -104,7 +104,7 @@ and what stays with the application. Requirement texts:
 | Requirement | Level | What the router does | Left to the application | Evidence |
 |---|---|---|---|---|
 | V1.1.1 decode once | 2 | matches the raw path and hands parameters on undecoded | decode a parameter once, where encoded data is expected | `RouteParameters` |
-| V1.2.2 encode URL parts | 1 | `RouteUrlGenerator` percent-encodes every value segment by segment and the query per RFC 3986, and, without a base, never writes a path that starts with `//` | pass a trusted scheme and host to `withBase()` | `RouteUrlGeneratorTest` |
+| V1.2.2 encode URL parts | 1 | `RouteUrlGenerator` percent-encodes every value segment by segment and the query per RFC 3986, refuses a value that makes a segment `.` or `..`, and, without a base, never writes a path that starts with `//` | pass a trusted scheme and host to `withBase()` | `RouteUrlGeneratorTest` |
 | V1.2.9 escape regex metacharacters | 2 | literal text of path and host patterns goes through `preg_quote()` before it is compiled | — | `RoutePatternTest::literalTextIsEscaped`, `HostPatternTest` |
 | V2.2.1 positive input validation | 1 | built-in types and checked expressions are allowlists: a segment that does not fit is a 404 before any handler runs; no type accepts control characters, and invalid UTF-8 never matches | validate every value against the business rules | `RouteParameterTypeTest`, `RoutePatternTest` |
 | V5.3.2 trusted file paths | 1 | — | give `PhpFileStore` and `ArrayRouteLoader::loadFile()` paths of its own, never from a request | — |

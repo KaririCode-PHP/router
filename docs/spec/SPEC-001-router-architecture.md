@@ -128,7 +128,7 @@ Square brackets mark an optional suffix: `/articles/{id:int}[/{slug}]`, nested a
 
 ### 3.2 Host patterns
 
-`HostPattern` compiles a route's host: labels joined by ".", each made of letters, digits, "-" and `{name}` placeholders, or a lone "*". A placeholder matches part or all of one label (`[^.]+`); "*" matches one label without capturing. Matching ignores case (RFC 4343). `{tenant}.app.com` matches `acme.app.com` with `tenant = acme`, never `a.b.app.com`. An empty label, a port, a scheme or any other character fails with 5007, a repeated name with 5001.
+`HostPattern` compiles a route's host: labels joined by ".", each made of letters, digits, "-" and `{name}` placeholders, or a lone "*". A placeholder matches part or all of one label, any character but `.`, `/` and the control characters; "*" matches one label without capturing. Matching ignores case (RFC 4343). `{tenant}.app.com` matches `acme.app.com` with `tenant = acme`, never `a.b.app.com`. An empty label, a port, a scheme or any other character fails with 5007, a repeated name with 5001.
 
 ---
 
@@ -181,9 +181,9 @@ Branch reset numbers the groups of each alternative from 1; `$matches['MARK']` i
 1. finds the route by name, or throws `UnknownRouteNameException::named()` (5021);
 2. writes the required part of the pattern and each optional part down to the deepest one holding a parameter given with a value other than its default;
 3. replaces each placeholder it writes with the parameter, else the route default, else throws `MissingRouteParameterException` (5020);
-4. checks the value against the placeholder's type or expression (`InvalidParameterValueException`, 5022) and percent-encodes it segment by segment, so a value that may hold "/" keeps it;
+4. checks the value against the placeholder's type or expression (`InvalidParameterValueException`, 5022) and percent-encodes it segment by segment, so a value that may hold "/" keeps it; a value that makes a segment `.` or `..` is refused too, because a browser resolves it to another path;
 5. appends the parameters the route names in neither its path nor its host, then `query`, as an RFC 3986 query string;
-6. prepends the base from `withBase()`; host parameters are the base's concern. Without a base, a path that would start with `//` starts with `/.//`: a browser reads the first as another host, and resolves the second to the same path on this one (RFC 3986 §4.2 and §5.2.4; ADR-006, amendment 6.0.3).
+6. prepends the base, from the constructor or `withBase()`, without its trailing `/`; host parameters are the base's concern. Without a base, a path that would start with `//` starts with `/.//`: a browser reads the first as another host, and resolves the second to the same path on this one (RFC 3986 §4.2 and §5.2.4; ADR-006, amendment 6.0.3).
 
 ---
 
@@ -206,7 +206,7 @@ Every failure is one final class on a family base of kariricode/exception 3.x: i
 | 5011 | `MethodNotAllowedException` | — | NotFound | `allowing()` |
 | 5020 | `MissingRouteParameterException` | `UrlGenerationException` | Validation | `forRoute()` |
 | 5021 | `UnknownRouteNameException` | `UrlGenerationException` | NotFound | `named()` |
-| 5022 | `InvalidParameterValueException` | `UrlGenerationException` | Validation | `forRoute()` |
+| 5022 | `InvalidParameterValueException` | `UrlGenerationException` | Validation | `forRoute()`, `leadsToAnotherPath()` |
 | 5040 | `UncacheableRouteException` | `RouteCompilationException` | Configuration | `closureHandler()`, `metadataNotExportable()` |
 | 5041 | `UncacheableMatcherException` | `RouteCompilationException` | Configuration | `notComposite()` |
 | 5042 | `InvalidCacheKeyException` | `RouteCompilationException` | Configuration | `outsidePortableSet()` |

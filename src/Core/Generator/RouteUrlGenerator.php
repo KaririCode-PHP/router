@@ -56,15 +56,20 @@ use KaririCode\Router\Exception\UnknownRouteNameException;
  */
 final readonly class RouteUrlGenerator implements UrlGenerator
 {
+    private string $baseUri;
+
+    /** @param string $baseUri prepended to every path, without its trailing "/" */
     public function __construct(
         private RouteRegistry $registry,
-        private string $baseUri = '',
-    ) {}
+        string $baseUri = '',
+    ) {
+        $this->baseUri = rtrim($baseUri, '/');
+    }
 
     /** A generator that prepends $baseUri, without its trailing "/". */
     public function withBase(string $baseUri): self
     {
-        return new self($this->registry, rtrim($baseUri, '/'));
+        return new self($this->registry, $baseUri);
     }
 
     #[\Override]
@@ -74,11 +79,22 @@ final readonly class RouteUrlGenerator implements UrlGenerator
         $levels = array_slice($route->compiledPattern->levels, 0, self::levelsToWrite($route, $parameters));
 
         $path = '';
+        $writers = [];
         foreach ($levels as $tokens) {
             foreach ($tokens as [$kind, $text]) {
-                $path .= $kind === 'literal' ? $text : self::segment(route: $route, routeName: $routeName, name: $text, parameters: $parameters);
+                if ($kind === 'literal') {
+                    $path .= $text;
+
+                    continue;
+                }
+
+                $first = substr_count($path, '/');
+                $path .= self::segment(route: $route, routeName: $routeName, name: $text, parameters: $parameters);
+                $writers += array_fill_keys(range($first, substr_count($path, '/')), $text);
             }
         }
+
+        self::requireOnePath(routeName: $routeName, path: $path, writers: $writers);
 
         $named = [...$route->compiledPattern->parameterNames, ...($route->hostPattern->parameterNames ?? [])];
         $extra = array_diff_key($parameters, array_flip($named));
@@ -108,6 +124,24 @@ final readonly class RouteUrlGenerator implements UrlGenerator
         }
 
         return $write;
+    }
+
+    /**
+     * A browser resolves a segment "." or "..", so a value that makes one leads the link to another path.
+     *
+     * @param array<int, string> $writers the parameter that wrote in each segment of the path
+     */
+    private static function requireOnePath(string $routeName, string $path, array $writers): void
+    {
+        if (!str_contains($path, '/.')) {
+            return;
+        }
+
+        foreach (explode('/', $path) as $place => $segment) {
+            if (isset($writers[$place]) && ($segment === '.' || $segment === '..')) {
+                throw InvalidParameterValueException::leadsToAnotherPath($routeName, $writers[$place]);
+            }
+        }
     }
 
     /**

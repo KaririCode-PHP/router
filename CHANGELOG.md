@@ -6,6 +6,21 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `RouteUrlGenerator` refuses a value that makes a path segment `.` or `..` (RO 5022). It
+  was written as it is, and a browser resolved it, so the link led to another path.
+- A host placeholder and `*` take no `/` and no control character, which no host has.
+
+### Fixed
+
+- A base given to the constructor of `RouteUrlGenerator` loses its trailing `/`, as with
+  `withBase()`. Before, `/app/` wrote `/app//books`, and `/` wrote `//books`, which names
+  another host.
+- An expression that closes its own group, such as `{id:regex(a)(?:b)}`, is refused with
+  `InvalidRouteConstraintException` (RO 5007). Before, defining the route gave a PHP
+  warning and a `TypeError`.
+
 ### Documentation
 
 - SECURITY.md has a section on the supply chain: the runtime dependencies, the locks and

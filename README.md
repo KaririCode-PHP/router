@@ -351,7 +351,7 @@ $generator->withBase('https://api.example.com')->generate('users.index', [], ['p
 $generator->generate('archive', ['year' => 2026]); // '/archive/2026' for /archive[/{year:int}[/{month:int}]]
 ```
 
-Optional parts are written down to the deepest one holding a parameter given with a value other than its default. Host parameters never go to the query string: put the host in `withBase()`. Without a base, a path never starts with `//`, which a browser reads as another host: it starts with `/.//`, the same path on this host.
+Optional parts are written down to the deepest one holding a parameter given with a value other than its default. Host parameters never go to the query string: put the host in `withBase()`. Without a base, a path never starts with `//`, which a browser reads as another host: it starts with `/.//`, the same path on this host. A value that makes a segment `.` or `..` is refused (RO 5022), since a browser resolves it to another path.
 
 ## Caching the compiled table
 
@@ -411,7 +411,7 @@ $response = (new MiddlewarePipeline())->execute($middlewareInstances, $handler, 
 - `MatchStatistics` counts in the memory of one process, so under PHP-FPM it covers one request. Send events or use your own observer to keep totals ([ADR-009](docs/adr/ADR-009-observers-and-psr-integration.md)).
 - `where()` exists on `RouteEntry` only: the registry's fluent methods return the registry, so `$router->get(...)->where(...)` does not work ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md), amendment 4.2.0).
 - Several `{name:any}` placeholders in one pattern make a long path costly to match, and a path that reaches PCRE's limit counts as a miss: one per pattern is enough for most routes.
-- A host placeholder takes any character except `.`, and a path value may be `.` or `..`: check a tenant or a file name before you use it.
+- A host placeholder takes any character except `.`, `/` and the control characters, and the `any` type of a path takes every value a request sends, `..` included: check a tenant or a file name before you use it.
 - A constraint expression may hold no capturing group and no backtracking verb `(*...)` (RO 5007) ([ADR-004](docs/adr/ADR-004-optional-params-custom-constraints.md)).
 - The router matches a method and a path from any protocol, but it does not serve requests: the HTTP, gRPC, WebSocket and SSE packages normalize their requests for it ([ADR-002](docs/adr/ADR-002-protocol-agnostic-design.md)).
 
@@ -448,7 +448,7 @@ try {
 | 5011 | `MethodNotAllowedException` | — | NotFound | `allowing()` |
 | 5020 | `MissingRouteParameterException` | `UrlGenerationException` | Validation | `forRoute()` |
 | 5021 | `UnknownRouteNameException` | `UrlGenerationException` | NotFound | `named()` |
-| 5022 | `InvalidParameterValueException` | `UrlGenerationException` | Validation | `forRoute()` |
+| 5022 | `InvalidParameterValueException` | `UrlGenerationException` | Validation | `forRoute()`, `leadsToAnotherPath()` |
 | 5040 | `UncacheableRouteException` | `RouteCompilationException` | Configuration | `closureHandler()`, `metadataNotExportable()` |
 | 5041 | `UncacheableMatcherException` | `RouteCompilationException` | Configuration | `notComposite()` |
 | 5042 | `InvalidCacheKeyException` | `RouteCompilationException` | Configuration | `outsidePortableSet()` |

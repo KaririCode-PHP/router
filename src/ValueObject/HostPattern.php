@@ -52,10 +52,13 @@ final readonly class HostPattern
 
     private const string SHAPE = '/\A' . self::LABEL . '(?:\.' . self::LABEL . ')*\z/';
 
+    /** What a placeholder and "*" stand for: no ".", no "/" and no control character, which no host has. */
+    private const string VALUE = '[^.\/\x00-\x1F\x7F]+';
+
     private const string PARTS = '/\{([A-Za-z_][A-Za-z0-9_]*)\}|\*|[^{*]+/';
 
     /**
-     * Anchored, case-insensitive, one named group per placeholder: `#\A(?P<tenant>[^.]+)\.app\.com\z#i`.
+     * Anchored, case-insensitive, one named group per placeholder, such as `(?P<tenant>…)\.app\.com`.
      *
      * @var non-empty-string
      */
@@ -105,8 +108,8 @@ final readonly class HostPattern
     private static function compile(string $part): string
     {
         return match (true) {
-            $part === '*' => '[^.]+',
-            $part[0] === '{' => '(?P<' . substr($part, 1, -1) . '>[^.]+)',
+            $part === '*' => self::VALUE,
+            $part[0] === '{' => '(?P<' . substr($part, 1, -1) . '>' . self::VALUE . ')',
             default => preg_quote($part, '#'),
         };
     }

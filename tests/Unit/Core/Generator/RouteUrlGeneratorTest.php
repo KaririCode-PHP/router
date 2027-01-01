@@ -6,10 +6,12 @@ namespace KaririCode\Router\Tests\Unit\Core\Generator;
 
 use KaririCode\Router\Core\Generator\RouteUrlGenerator;
 use KaririCode\Router\Core\RouteRegistry;
+use KaririCode\Router\Exception\InvalidParameterValueException;
 use KaririCode\Router\Exception\RouterCode;
 use KaririCode\Router\Exception\UnknownRouteNameException;
 use KaririCode\Router\Exception\UrlGenerationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -176,5 +178,61 @@ final class RouteUrlGeneratorTest extends TestCase
         self::assertSame('/app//shop.example/login', $generator->withBase('/app')->generate('page', $given));
         self::assertSame('https://app.example//shop.example/login', $generator->withBase('https://app.example')->generate('page', $given));
         self::assertSame('/shop.example/login', $generator->generate('page', ['page' => 'shop.example/login']));
+    }
+
+    #[Test]
+    public function aBaseLosesItsTrailingSlashHoweverItIsGiven(): void
+    {
+        $router = new RouteRegistry();
+        $router->get('/books', 'BookIndex', 'books');
+
+        foreach (['/app/' => '/app/books', '/app' => '/app/books', '/' => '/books', 'https://api.example.com/' => 'https://api.example.com/books', '' => '/books'] as $base => $url) {
+            self::assertSame($url, (new RouteUrlGenerator($router, $base))->generate('books'), 'given to the constructor');
+            self::assertSame($url, (new RouteUrlGenerator($router))->withBase($base)->generate('books'), 'given to withBase()');
+        }
+    }
+
+    /** @return iterable<string, array{string, array<string, string>, string}> */
+    public static function valuesThatLeadToAnotherPath(): iterable
+    {
+        yield 'the parent' => ['/users/{id}/orders', ['id' => '..'], 'id'];
+        yield 'the segment itself' => ['/users/{id}', ['id' => '.'], 'id'];
+        yield 'a parent inside a path' => ['/files/{path:any}', ['path' => 'docs/../../admin'], 'path'];
+        yield 'a parent at the end of a path' => ['/files/{path:any}', ['path' => 'docs/..'], 'path'];
+        yield 'two values of one segment' => ['/files/{a:regex(\.)}{b}', ['a' => '.', 'b' => '.'], 'a'];
+        yield 'a value behind a literal dot' => ['/files/.{name}', ['name' => '.'], 'name'];
+    }
+
+    /** @param array<string, string> $parameters */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('valuesThatLeadToAnotherPath')]
+    public function aValueThatLeadsToAnotherPathIsRefused(string $pattern, array $parameters, string $name): void
+    {
+        $router = new RouteRegistry();
+        $router->get($pattern, 'Handler', 'route');
+
+        try {
+            (new RouteUrlGenerator($router))->generate('route', $parameters);
+            self::fail('the link leads to another path');
+        } catch (InvalidParameterValueException $refused) {
+            self::assertSame([5022, 'route', $name], [$refused->getCode(), $refused->routeName, $refused->parameter]);
+            self::assertStringContainsString('resolves to another path', $refused->getMessage());
+        }
+    }
+
+    #[Test]
+    public function dotsThatMakeNoSegmentAreKept(): void
+    {
+        $router = new RouteRegistry();
+        $router->get('/files/{name}', 'File', 'file');
+        $router->get('/v{version}/{name}.json', 'Versioned', 'versioned');
+
+        $generator = new RouteUrlGenerator($router);
+
+        self::assertSame('/files/...', $generator->generate('file', ['name' => '...']));
+        self::assertSame('/files/.env', $generator->generate('file', ['name' => '.env']));
+        self::assertSame('/v./...json', $generator->generate('versioned', ['version' => '.', 'name' => '..']));
+        self::assertSame('/files/a?dir=..', $generator->generate('file', ['name' => 'a', 'dir' => '..']));
     }
 }

@@ -63,4 +63,13 @@ final class InvalidParameterValueException extends ValidationException implement
 
         return $failure;
     }
+
+    public static function leadsToAnotherPath(string $routeName, string $parameter): self
+    {
+        $failure = new self(sprintf('The value for the parameter %s of route %s makes a path segment "." or "..", which a browser resolves to another path.', self::quote($parameter), self::quote($routeName)));
+        $failure->routeName = $routeName;
+        $failure->parameter = $parameter;
+
+        return $failure;
+    }
 }
