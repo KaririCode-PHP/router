@@ -280,6 +280,14 @@ final class RouterExceptionsTest extends TestCase
             ['name' => 'users.show'],
             false,
         ];
+        yield 'InvalidParameterValueException::leadsToAnotherPath' => [
+            static fn(): RouterException => InvalidParameterValueException::leadsToAnotherPath(routeName: 'files.show', parameter: 'path'),
+            RouterCode::ConstraintViolation,
+            Validation::class,
+            '[RO_5022] The value for the parameter "path" of route "files.show" makes a path segment "." or "..", which a browser resolves to another path.',
+            ['routeName' => 'files.show', 'parameter' => 'path'],
+            false,
+        ];
         yield 'InvalidParameterValueException::forRoute' => [
             static fn(): RouterException => InvalidParameterValueException::forRoute(routeName: 'users.show', parameter: 'id'),
             RouterCode::ConstraintViolation,

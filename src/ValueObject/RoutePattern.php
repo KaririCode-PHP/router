@@ -286,7 +286,8 @@ final readonly class RoutePattern
         return match (true) {
             $expression === '' => throw InvalidRouteConstraintException::emptyExpression($raw, $name),
             str_contains($expression, '(*') => throw InvalidRouteConstraintException::backtrackingVerb($raw, $name),
-            !self::compiles('#\\A(?:' . $expression . ')\\z#u') => throw InvalidRouteConstraintException::uncompilableExpression($raw, $name),
+            // Alone too: an expression such as a)(?:b closes the group it is put in and opens another
+            !self::compiles('#' . $expression . '#u') || !self::compiles('#\\A(?:' . $expression . ')\\z#u') => throw InvalidRouteConstraintException::uncompilableExpression($raw, $name),
             self::capturingGroups($expression) > 0 => throw InvalidRouteConstraintException::capturingGroup($raw, $name),
             default => $expression,
         };

@@ -9,6 +9,7 @@ use KaririCode\Router\Exception\RouterCode;
 use KaririCode\Router\ValueObject\HostPattern;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +37,7 @@ final class HostPatternTest extends TestCase
         $host = new HostPattern('{tenant}.app.com');
 
         self::assertSame(['tenant'], $host->parameterNames);
-        self::assertSame('#\A(?P<tenant>[^.]+)\.app\.com\z#i', $host->regex);
+        self::assertSame('#\A(?P<tenant>[^.\/\x00-\x1F\x7F]+)\.app\.com\z#i', $host->regex);
         self::assertSame(['tenant' => 'acme'], $host->matchAgainst('acme.app.com'));
         self::assertNull($host->matchAgainst('a.b.app.com'));
         self::assertNull($host->matchAgainst('.app.com'));
@@ -111,5 +112,21 @@ final class HostPatternTest extends TestCase
         $this->expectExceptionMessage('Host pattern "api..example.com" is invalid: a host is labels joined by ".", each made of letters, digits, "-" and {name} placeholders, or a lone "*".');
 
         new HostPattern('api..example.com');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aPlaceholderTakesNoSlashAndNoControlCharacter(): void
+    {
+        $tenant = new HostPattern('{tenant}.app.com');
+        $any = new HostPattern('*.app.com');
+
+        foreach (["a/b.app.com", "a\nb.app.com", "a\x00.app.com", "\x7F.app.com", "a\tb.app.com", '../x.app.com'] as $host) {
+            self::assertNull($tenant->matchAgainst($host));
+            self::assertNull($any->matchAgainst($host));
+        }
+
+        self::assertSame(['tenant' => 'ação-1_x'], $tenant->matchAgainst('ação-1_x.app.com'));
+        self::assertSame([], $any->matchAgainst('a b.app.com'));
     }
 }

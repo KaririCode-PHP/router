@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Router\Tests\Unit\ValueObject;
 
 use KaririCode\Router\Enum\RouteParameterType;
+use KaririCode\Router\Exception\InvalidRouteConstraintException;
 use KaririCode\Router\Exception\RouteCompilationException;
 use KaririCode\Router\Exception\RouterCode;
 use KaririCode\Router\ValueObject\RoutePattern;
@@ -266,5 +267,21 @@ final class RoutePatternTest extends TestCase
             self::assertStringContainsString($message, $e->getMessage());
             self::assertStringContainsString(json_encode($raw, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), $e->getMessage());
         }
+    }
+
+    #[Test]
+    public function anExpressionThatClosesItsGroupIsRefusedWithoutAPhpError(): void
+    {
+        foreach (['/{id:regex(a)(?:b)}', '/{id:regex(a)|(?:b)}'] as $raw) {
+            try {
+                new RoutePattern($raw);
+                self::fail($raw . ' was accepted');
+            } catch (InvalidRouteConstraintException $refused) {
+                self::assertSame([RouterCode::InvalidConstraint->value, 'id'], [$refused->getCode(), $refused->parameter]);
+                self::assertStringContainsString('PCRE cannot compile it', $refused->getMessage());
+            }
+        }
+
+        self::assertSame(['id' => 'ab'], (new RoutePattern('/{id:regex(a(?:b))}'))->matchAgainst('/ab'));
     }
 }
